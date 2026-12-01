@@ -59,6 +59,13 @@ import {
   retryAiSegmenter,
   subscribeAiModelStatus,
 } from '../engine/backgroundRemoval';
+import {
+  translateCategoryLabel,
+  translateLayoutLabel,
+  translateSeamLabel,
+  translateTransitionLabel,
+  useI18n,
+} from '../i18n/I18nContext';
 
 export type LeftToolTab =
   | 'videos'
@@ -164,6 +171,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
   baseVolume = 1,
   onUpdateBaseVolume,
 }) => {
+  const { t, isRtl } = useI18n();
   const viralInputRef = useRef<HTMLInputElement>(null);
   const reactionInputRef = useRef<HTMLInputElement>(null);
   const bgImageInputRef = useRef<HTMLInputElement>(null);
@@ -510,25 +518,25 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
     label: string;
     icon: React.ReactNode;
   }> = [
-    { id: 'videos', label: 'Videos', icon: <Film className="w-4 h-4" /> },
+    { id: 'videos', label: t('tabVideos'), icon: <Film className="w-4 h-4" /> },
     {
       id: 'format',
-      label: 'Layout',
+      label: t('tabLayout'),
       icon: <LayoutTemplate className="w-4 h-4" />,
     },
-    { id: 'text', label: 'Text', icon: <Type className="w-4 h-4" /> },
+    { id: 'text', label: t('tabText'), icon: <Type className="w-4 h-4" /> },
     {
       id: 'line',
-      label: 'Split Line',
+      label: t('tabLine'),
       icon: <SeparatorHorizontal className="w-4 h-4" />,
     },
     {
       id: 'cutout',
-      label: 'Cutout',
+      label: t('tabCutout'),
       icon: <Scissors className="w-4 h-4" />,
     },
-    { id: 'sfx', label: 'Sound', icon: <Volume2 className="w-4 h-4" /> },
-    { id: 'music', label: 'Music', icon: <Music className="w-4 h-4" /> },
+    { id: 'sfx', label: t('tabSound'), icon: <Volume2 className="w-4 h-4" /> },
+    { id: 'music', label: t('tabMusic'), icon: <Music className="w-4 h-4" /> },
   ];
 
   return (
@@ -558,7 +566,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
               <span className={active ? 'text-[#C8FF00]' : ''}>
                 {item.icon}
               </span>
-              <span className="text-[10px] font-medium leading-none">
+              <span className="text-[10px] font-medium leading-none truncate max-w-[42px]">
                 {item.label}
               </span>
             </button>
@@ -568,28 +576,31 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
       {/* Floating Popover Drawer for Videos, Layout, Text, Split Line, Cutout, Sound & Music */}
       {isDrawerOpen && (
-      <div className="absolute top-3 left-[64px] z-40 w-[264px] max-w-[calc(100vw-76px)] max-h-[calc(100%-24px)] rounded-xl border border-[#2a2a2e] bg-[#141416]/95 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex flex-col min-h-0 overflow-hidden">
+      <div
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="absolute top-3 left-[64px] z-40 w-[264px] max-w-[calc(100vw-76px)] max-h-[calc(100%-24px)] rounded-xl border border-[#2a2a2e] bg-[#141416]/95 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex flex-col min-h-0 overflow-hidden"
+      >
         <div className="px-3 py-2 bg-[#1a1a1d]/90 border-b border-[#262626] flex items-center justify-between shrink-0">
           <h2 className="font-display text-[11px] font-semibold text-white tracking-wide">
             {activeTab === 'videos'
-              ? 'Viral & Reaction'
+              ? t('headerVideos')
               : activeTab === 'format'
-              ? 'Split Layouts (9:16)'
+              ? t('headerLayout')
               : activeTab === 'text'
-              ? 'Text & Captions'
+              ? t('headerText')
               : activeTab === 'line'
-              ? 'Split Line'
+              ? t('headerLine')
               : activeTab === 'cutout'
-              ? 'Background & Cutout'
+              ? t('headerCutout')
               : activeTab === 'sfx'
-              ? 'Sound Effects'
-              : 'Mood Music'}
+              ? t('headerSfx')
+              : t('headerMusic')}
           </h2>
           <button
             type="button"
             onClick={() => setIsDrawerOpen(false)}
-            title="Close panel"
-            aria-label="Close panel"
+            title={t('closePanel')}
+            aria-label={t('closePanel')}
             className="p-1 rounded text-[#888888] hover:text-white hover:bg-[#262626] transition-colors cursor-pointer"
           >
             <X className="w-3 h-3" />
@@ -603,14 +614,14 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                    <h3 className="text-xs font-bold text-white">Live Reaction Studio</h3>
+                    <h3 className="text-xs font-bold text-white">{t('liveReactionStudio')}</h3>
                   </div>
                   <button
                     type="button"
                     onClick={closeWebcamModal}
                     className="text-[10px] text-[#888888] hover:text-white underline cursor-pointer"
                   >
-                    ← Back to Library
+                    {t('backToLibrary')}
                   </button>
                 </div>
 
@@ -639,7 +650,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   <div className="flex items-center justify-between text-[10px]">
                     <span className="text-[#888888] flex items-center gap-1">
                       <Volume2 className="w-3 h-3 text-[#C8FF00]" />
-                      Viral Audio Ducking
+                      {t('viralAudioDucking')}
                     </span>
                     <span className="font-mono-tabular text-white font-semibold">
                       {Math.round(baseVolume * 100)}%
@@ -663,7 +674,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       className="px-2.5 py-1.5 rounded bg-[#191919] hover:bg-[#262626] border border-[#262626] text-[10px] font-medium text-white flex items-center gap-1 cursor-pointer"
                     >
                       <Play className="w-3 h-3 text-[#C8FF00]" />
-                      <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                      <span>{isPlaying ? t('pause') : t('play')}</span>
                     </button>
                   )}
 
@@ -679,12 +690,12 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     {isRecordingWebcam ? (
                       <>
                         <Square className="w-3 h-3 fill-current" />
-                        <span>Stop &amp; Add (V2)</span>
+                        <span>{t('stopAndAddV2')}</span>
                       </>
                     ) : (
                       <>
                         <Camera className="w-3 h-3" />
-                        <span>Start Recording</span>
+                        <span>{t('startRecording')}</span>
                       </>
                     )}
                   </button>
@@ -731,10 +742,10 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold text-white leading-tight">
-                        Viral (V1)
+                        {t('viralV1')}
                       </p>
                       <p className="text-[10px] text-[#888888]">
-                        Video or Image
+                        {t('videoOrImage')}
                       </p>
                     </div>
                   </button>
@@ -777,10 +788,10 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold text-white leading-tight">
-                        Reaction (V2)
+                        {t('reactionV2')}
                       </p>
                       <p className="text-[10px] text-[#888888]">
-                        Video or Image
+                        {t('videoOrImage')}
                       </p>
                     </div>
                   </button>
@@ -792,13 +803,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#191919] hover:bg-[#262626] border border-[#262626] hover:border-[#C8FF00] text-white transition-colors cursor-pointer mt-2"
                 >
                   <Camera className="w-3.5 h-3.5 text-[#C8FF00]" />
-                  <span className="text-[11px] font-semibold">Record Webcam Reaction (Live)</span>
+                  <span className="text-[11px] font-semibold">{t('recordWebcamReaction')}</span>
                 </button>
 
                 <div className="space-y-2 pt-2 border-t border-[#262626]">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-medium text-[#888888]">
-                      Clip Library
+                      {t('clipLibrary')}
                     </p>
                     {assets.length > 0 && (
                       <span className="text-[10px] font-mono-tabular text-[#888888]">
@@ -809,7 +820,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                   {assets.length === 0 ? (
                     <p className="text-[11px] text-[#888888] py-2">
-                      Your uploaded videos will appear here in compact tiles.
+                      {t('clipLibraryEmpty')}
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 gap-1.5">
@@ -883,17 +894,17 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[#888888]">
-                    Layout
+                    {t('layoutLabel')}
                   </span>
                   {onSwapTracks && canSwapTracks && (
                     <button
                       type="button"
                       onClick={onSwapTracks}
-                      title="Swap Viral & Reaction positions"
+                      title={t('swap')}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#090909] hover:bg-[#262626] border border-[#262626] hover:border-[#C8FF00] text-[10px] font-medium text-[#C8FF00] transition-colors cursor-pointer"
                     >
                       <ArrowUpDown className="w-2.5 h-2.5" />
-                      <span>Swap</span>
+                      <span>{t('swap')}</span>
                     </button>
                   )}
                 </div>
@@ -907,7 +918,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                         type="button"
                         title={preset.hint}
                         onClick={() => onApplyOverlayLayout(preset.id)}
-                        className={`flex items-center gap-2 p-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                        className={`flex items-center gap-2 p-1.5 rounded-lg border text-start transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#191919] border-[#C8FF00]'
                             : 'bg-[#090909] border-[#262626] hover:border-[#888888]'
@@ -962,7 +973,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           />
                         </div>
                         <span className="text-[11px] font-medium text-white truncate">
-                          {preset.label}
+                          {translateLayoutLabel(preset.id, preset.label, t)}
                         </span>
                       </button>
                     );
@@ -974,11 +985,11 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
               <div className="space-y-1.5 pt-2.5 border-t border-[#262626]">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[#888888]">
-                    Transition
+                    {t('transitionLabel')}
                   </span>
                   {!activeTransition && (
                     <span className="text-[10px] text-[#888888]">
-                      Select clip
+                      {t('selectClip')}
                     </span>
                   )}
                 </div>
@@ -991,13 +1002,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                         type="button"
                         title={tr.description}
                         onClick={() => onApplyTransitionToSelected(tr.id)}
-                        className={`px-2 py-1.5 rounded-md border text-left text-[11px] font-medium truncate transition-colors cursor-pointer ${
+                        className={`px-2 py-1.5 rounded-md border text-start text-[11px] font-medium truncate transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#191919] border-[#C8FF00] text-white'
                             : 'bg-[#090909] border-[#262626] hover:border-[#888888] text-white'
                         }`}
                       >
-                        {tr.label}
+                        {translateTransitionLabel(tr.id, tr.label, t)}
                       </button>
                     );
                   })}
@@ -1011,10 +1022,10 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
               <div className="bg-[#090909] border border-[#262626] rounded-lg p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-white">
-                    Hide Split Line
+                    {t('hideSplitLine')}
                   </p>
                   <p className="text-[10px] text-[#888888] mt-0.5">
-                    Blur & color fade between videos
+                    {t('blurColorFade')}
                   </p>
                 </div>
                 <button
@@ -1028,13 +1039,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       : 'bg-[#262626] text-[#888888] hover:text-white'
                   }`}
                 >
-                  {seamDivider.enabled ? 'ON' : 'OFF'}
+                  {seamDivider.enabled ? t('on') : t('off')}
                 </button>
               </div>
 
               <div className="space-y-2">
                 <p className="text-[11px] font-medium text-[#888888]">
-                  Style Presets
+                  {t('stylePresets')}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {SEAM_DIVIDER_PRESETS.map((preset) => {
@@ -1058,7 +1069,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             opacity: preset.opacity,
                           })
                         }
-                        className={`rounded-lg p-2 border text-left transition-colors cursor-pointer space-y-1.5 ${
+                        className={`rounded-lg p-2 border text-start transition-colors cursor-pointer space-y-1.5 ${
                           active
                             ? 'bg-[#191919] border-[#C8FF00]'
                             : 'bg-[#090909] border-[#262626] hover:border-[#888888]'
@@ -1071,7 +1082,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           }}
                         />
                         <p className="text-[11px] font-medium text-white truncate">
-                          {preset.label}
+                          {translateSeamLabel(preset.id, preset.label, t)}
                         </p>
                       </button>
                     );
@@ -1083,7 +1094,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                 <div className="space-y-3 pt-2 border-t border-[#262626]">
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-[#888888]">Blur</span>
+                      <span className="text-[#888888]">{t('blur')}</span>
                       <span className="font-mono-tabular text-white">
                         {seamDivider.blurAmount}px
                       </span>
@@ -1104,7 +1115,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-[#888888]">Height</span>
+                      <span className="text-[#888888]">{t('height')}</span>
                       <span className="font-mono-tabular text-white">
                         {seamDivider.thickness}%
                       </span>
@@ -1125,7 +1136,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-[#888888]">Position</span>
+                      <span className="text-[#888888]">{t('position')}</span>
                       <span className="font-mono-tabular text-white">
                         {seamDivider.positionY}%
                       </span>
@@ -1146,7 +1157,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-[#888888]">Color Fade</span>
+                      <span className="text-[#888888]">{t('colorFade')}</span>
                       <span className="font-mono-tabular text-white">
                         {Math.round(seamDivider.opacity * 100)}%
                       </span>
@@ -1166,7 +1177,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-[#888888]">Colors</span>
+                    <span className="text-[11px] text-[#888888]">{t('colors')}</span>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="color"
@@ -1201,14 +1212,14 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                 <div className="bg-[#090909] border border-[#262626] rounded-lg p-3 text-center space-y-2">
                   <Scissors className="w-4 h-4 text-[#C8FF00] mx-auto" />
                   <p className="text-[11px] text-[#888888] leading-snug">
-                    Add a video or photo first to use AI Cutout or Color Key.
+                    {t('cutoutEmptyDesc')}
                   </p>
                   <button
                     type="button"
                     onClick={() => onChangeTab('videos')}
                     className="px-2.5 py-1 rounded bg-[#C8FF00] text-[#090909] text-[10px] font-bold cursor-pointer"
                   >
-                    Open Videos
+                    {t('openVideos')}
                   </button>
                 </div>
               ) : (
@@ -1217,7 +1228,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   {(overlayClips.length > 0 || baseClips.length > 0) && (
                     <div className="space-y-1">
                       <span className="text-[10px] font-medium text-[#888888] block">
-                        Target Layer
+                        {t('targetLayer')}
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {[...overlayClips, ...baseClips].map((clip) => {
@@ -1247,7 +1258,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-semibold text-white">
-                        Cutout Mode
+                        {t('cutoutMode')}
                       </span>
                       {(cutoutTargetClip.bgRemovalMode ?? 'none') !== 'none' && (
                         <button
@@ -1259,7 +1270,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           }
                           className="text-[9px] text-[#888888] hover:text-white cursor-pointer"
                         >
-                          Reset
+                          {t('reset')}
                         </button>
                       )}
                     </div>
@@ -1267,9 +1278,9 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
-                          { id: 'none', label: 'Off' },
-                          { id: 'ai', label: 'AI Cutout' },
-                          { id: 'chroma', label: 'Color Key' },
+                          { id: 'none', label: t('modeOff') },
+                          { id: 'ai', label: t('modeAi') },
+                          { id: 'chroma', label: t('modeChroma') },
                         ] as Array<{ id: BackgroundRemovalMode; label: string }>
                       ).map((mode) => {
                         const active =
@@ -1318,18 +1329,18 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     {cutoutTargetClip.bgRemovalMode === 'ai' &&
                       aiStatus === 'loading' && (
                         <p className="text-[10px] text-[#C8FF00]">
-                          Loading HD AI cutout model...
+                          {t('loadingAiModel')}
                         </p>
                       )}
 
                     {cutoutTargetClip.bgRemovalMode === 'ai' &&
                       aiStatus === 'ready' && (
                         <div className="flex items-center justify-between text-[9px] text-[#888888]">
-                          <span>Pro Edge Matting Active</span>
+                          <span>{t('proMattingActive')}</span>
                           <span className="px-1.5 py-0.5 rounded bg-[#191919] border border-[#262626] text-[#C8FF00] font-mono-tabular">
                             {getAiModelTier() === 'multiclass'
-                              ? 'HD Hair & Body'
-                              : 'Precision'}
+                              ? t('hdHairBody')
+                              : t('precision')}
                           </span>
                         </div>
                       )}
@@ -1345,7 +1356,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           onClick={() => retryAiSegmenter().catch(() => {})}
                           className="text-[10px] font-semibold text-[#C8FF00] hover:underline cursor-pointer"
                         >
-                          Retry AI Model
+                          {t('retryAiModel')}
                         </button>
                       </div>
                     )}
@@ -1355,16 +1366,16 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       {/* Replace Background */}
                       <div className="space-y-1.5">
                         <span className="text-[10px] text-[#888888] block">
-                          Replace Background
+                          {t('replaceBackground')}
                         </span>
                         <div className="grid grid-cols-5 gap-1">
                           {(
                             [
-                              { id: 'transparent', label: 'None' },
-                              { id: 'blur', label: 'Blur' },
-                              { id: 'solid', label: 'Color' },
-                              { id: 'gradient', label: 'Grad' },
-                              { id: 'image', label: 'Photo' },
+                              { id: 'transparent', label: t('bgNone') },
+                              { id: 'blur', label: t('bgBlur') },
+                              { id: 'solid', label: t('bgColor') },
+                              { id: 'gradient', label: t('bgGrad') },
+                              { id: 'image', label: t('bgPhoto') },
                             ] as Array<{
                               id: ClipBackgroundMode;
                               label: string;
@@ -1462,7 +1473,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] text-[#888888]">
-                              Colors
+                              {t('colors')}
                             </span>
                             <div className="flex items-center gap-1.5">
                               <input
@@ -1517,8 +1528,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             <ImagePlus className="w-3.5 h-3.5 text-[#C8FF00]" />
                             <span>
                               {cutoutTargetClip.bgImageUrl
-                                ? 'Change Background Photo'
-                                : 'Upload Background Photo'}
+                                ? t('changeBgPhoto')
+                                : t('uploadBgPhoto')}
                             </span>
                           </button>
                         </div>
@@ -1527,12 +1538,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       {/* Place Cutout */}
                       <div className="space-y-1.5">
                         <span className="text-[10px] text-[#888888] block">
-                          Place Cutout (or drag on canvas)
+                          {t('placeCutout')}
                         </span>
                         <div className="grid grid-cols-5 gap-1">
                           {[
                             {
-                              label: 'Left',
+                              id: 'left',
+                              label: t('posLeft'),
                               patch: {
                                 x: 25,
                                 y: 58,
@@ -1542,7 +1554,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               },
                             },
                             {
-                              label: 'Right',
+                              id: 'right',
+                              label: t('posRight'),
                               patch: {
                                 x: 75,
                                 y: 58,
@@ -1552,7 +1565,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               },
                             },
                             {
-                              label: 'Top',
+                              id: 'top',
+                              label: t('posTop'),
                               patch: {
                                 x: 50,
                                 y: 25,
@@ -1562,7 +1576,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               },
                             },
                             {
-                              label: 'Corner',
+                              id: 'corner',
+                              label: t('posCorner'),
                               patch: {
                                 x: 74,
                                 y: 74,
@@ -1572,7 +1587,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               },
                             },
                             {
-                              label: 'Full',
+                              id: 'full',
+                              label: t('posFull'),
                               patch: {
                                 x: 50,
                                 y: 50,
@@ -1583,7 +1599,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             },
                           ].map((pos) => (
                             <button
-                              key={pos.label}
+                              key={pos.id}
                               type="button"
                               onClick={() =>
                                 onUpdateClip(cutoutTargetClip.id, {
@@ -1612,7 +1628,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md bg-[#191919] hover:bg-[#262626] border border-[#262626] text-[10px] font-medium text-[#C8FF00] transition-colors cursor-pointer"
                             >
                               <Maximize2 className="w-3 h-3" />
-                              <span>Fill Main Video Behind</span>
+                              <span>{t('fillMainBehind')}</span>
                             </button>
                           )}
                       </div>
@@ -1621,7 +1637,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                         <div className="space-y-2.5 pt-1">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] text-[#888888]">
-                              Key Color
+                              {t('keyColor')}
                             </span>
                             <div className="flex items-center gap-1.5">
                               {CUTOUT_CHROMA_SWATCHES.map((hex) => (
@@ -1659,7 +1675,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           <div>
                             <div className="flex justify-between text-[10px] mb-1">
                               <span className="text-[#888888]">
-                                Key Tolerance
+                                {t('keyTolerance')}
                               </span>
                               <span className="font-mono-tabular text-white">
                                 {Math.round(
@@ -1690,7 +1706,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           <div>
                             <div className="flex justify-between text-[10px] mb-1">
                               <span className="text-[#888888]">
-                                Cutout Tightness
+                                {t('cutoutTightness')}
                               </span>
                               <span className="font-mono-tabular text-white">
                                 {Math.round(
@@ -1717,7 +1733,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                           <div className="flex items-center justify-between pt-0.5">
                             <span className="text-[10px] text-[#888888]">
-                              Invert Subject
+                              {t('invertSubject')}
                             </span>
                             <button
                               type="button"
@@ -1734,7 +1750,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                                   : 'bg-[#090909] border-[#262626] text-[#888888] hover:text-white'
                               }`}
                             >
-                              {cutoutTargetClip.bgInvertMask ? 'On' : 'Off'}
+                              {cutoutTargetClip.bgInvertMask ? t('on') : t('off')}
                             </button>
                           </div>
                         </div>
@@ -1744,8 +1760,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                         <div className="flex justify-between text-[10px] mb-1">
                           <span className="text-[#888888]">
                             {cutoutTargetClip.bgRemovalMode === 'chroma'
-                              ? 'Spill & Edge Clean'
-                              : 'Edge Clean (Anti-Halo)'}
+                              ? t('spillEdgeClean')
+                              : t('edgeCleanAntiHalo')}
                           </span>
                           <span className="font-mono-tabular text-white">
                             {Math.round(
@@ -1772,7 +1788,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
                       <div>
                         <div className="flex justify-between text-[10px] mb-1">
-                          <span className="text-[#888888]">Edge Softness</span>
+                          <span className="text-[#888888]">{t('edgeSoftness')}</span>
                           <span className="font-mono-tabular text-white">
                             {Math.round(
                               (cutoutTargetClip.bgEdgeSoftness ?? 0.25) * 100
@@ -1800,7 +1816,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       <div className="space-y-1.5 pt-1 border-t border-[#262626]">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] text-[#888888]">
-                            Subject Outline
+                            {t('subjectOutline')}
                           </span>
                           <div className="flex items-center gap-1">
                             <button
@@ -1816,7 +1832,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                                   : 'bg-[#090909] border-[#262626] text-[#888888] hover:text-white'
                               }`}
                             >
-                              Off
+                              {t('modeOff')}
                             </button>
                             {CUTOUT_OUTLINE_SWATCHES.map((hex) => {
                               const isActive =
@@ -1870,7 +1886,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           <div>
                             <div className="flex justify-between text-[10px] mb-1">
                               <span className="text-[#888888]">
-                                Outline Size
+                                {t('outlineSize')}
                               </span>
                               <span className="font-mono-tabular text-white">
                                 {cutoutTargetClip.bgOutlineWidth ?? 6}px
@@ -1905,7 +1921,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   type="text"
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
-                  placeholder="Write caption..."
+                  placeholder={t('writeCaption')}
                   className="flex-1 min-w-0 bg-[#090909] border border-[#262626] focus:border-[#C8FF00] rounded-lg px-2.5 py-2 text-xs text-white placeholder-[#888888] outline-none"
                 />
                 <button
@@ -1919,7 +1935,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   }}
                   className="px-3 py-2 rounded-lg bg-[#C8FF00] hover:bg-[#b5e600] text-xs font-bold text-[#090909] shrink-0 cursor-pointer transition-colors"
                 >
-                  Add
+                  {t('add')}
                 </button>
               </div>
 
@@ -1928,7 +1944,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-white flex items-center gap-1.5">
                     <Captions className="w-3.5 h-3.5 text-[#C8FF00]" />
-                    Auto-Captions
+                    {t('autoCaptions')}
                   </span>
                   <input
                     ref={subtitleInputRef}
@@ -1954,7 +1970,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     onClick={() => subtitleInputRef.current?.click()}
                     className="px-2 py-0.5 rounded bg-[#191919] hover:bg-[#262626] border border-[#262626] hover:border-[#C8FF00] text-[10px] font-medium text-[#C8FF00] cursor-pointer transition-colors"
                   >
-                    Import .SRT
+                    {t('importSrt')}
                   </button>
                 </div>
 
@@ -1962,7 +1978,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   rows={3}
                   value={captionScript}
                   onChange={(e) => setCaptionScript(e.target.value)}
-                  placeholder="Paste lines (1 caption per line) or dictate with mic to auto-sync with video speech..."
+                  placeholder={t('captionPlaceholder')}
                   className="w-full bg-[#141414] border border-[#262626] focus:border-[#C8FF00] rounded-md p-2 text-[11px] text-white placeholder-[#666666] outline-none resize-none"
                 />
 
@@ -1977,7 +1993,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     }`}
                   >
                     <Mic className="w-3 h-3" />
-                    <span>{isListeningCaptions ? 'Stop Mic' : 'Dictate'}</span>
+                    <span>{isListeningCaptions ? t('stopMic') : t('dictate')}</span>
                   </button>
 
                   <button
@@ -2005,7 +2021,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     className="py-1.5 px-2 rounded-md bg-[#C8FF00] hover:bg-[#b5e600] disabled:opacity-50 text-[10px] font-bold text-[#090909] flex items-center justify-center gap-1 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>{isSyncingCaptions ? 'Syncing...' : 'Auto-Sync'}</span>
+                    <span>{isSyncingCaptions ? t('syncing') : t('autoSync')}</span>
                   </button>
                 </div>
 
@@ -2027,7 +2043,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                         quickText.trim() || preset.sample
                       )
                     }
-                    className="w-full bg-[#090909] border border-[#262626] hover:border-[#C8FF00] rounded-lg p-3 text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                    className="w-full bg-[#090909] border border-[#262626] hover:border-[#C8FF00] rounded-lg p-3 text-start transition-colors cursor-pointer flex items-center justify-between gap-2"
                   >
                     <span
                       className="inline-block px-2 py-0.5 rounded text-xs font-bold tracking-tight truncate"
@@ -2070,7 +2086,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                   className="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-lg bg-[#090909] border border-dashed border-[#262626] hover:border-[#C8FF00] text-[11px] font-medium text-white transition-colors cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#C8FF00]" />
-                  <span>Upload Audio</span>
+                  <span>{t('uploadAudio')}</span>
                 </button>
 
                 <button
@@ -2086,13 +2102,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     <>
                       <Square className="w-3.5 h-3.5 fill-current animate-pulse" />
                       <span className="font-mono-tabular">
-                        Stop ({voiceSeconds}s)
+                        {t('stopLabel')} ({voiceSeconds}s)
                       </span>
                     </>
                   ) : (
                     <>
                       <Mic className="w-3.5 h-3.5 text-[#C8FF00]" />
-                      <span>Record Voice</span>
+                      <span>{t('recordVoice')}</span>
                     </>
                   )}
                 </button>
@@ -2138,7 +2154,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             : 'bg-[#090909] border border-[#262626] text-[#888888] hover:text-white'
                         }`}
                       >
-                        {cat}
+                        {translateCategoryLabel(cat, t)}
                       </button>
                     );
                   })}
@@ -2156,8 +2172,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => playSfxNow(sfx, 0.85)}
-                      className="min-w-0 flex-1 text-left flex items-center gap-2.5 cursor-pointer group"
-                      title="Preview sound effect"
+                      className="min-w-0 flex-1 text-start flex items-center gap-2.5 cursor-pointer group"
+                      title={sfx.name}
                     >
                       <Volume2 className="w-3.5 h-3.5 text-[#C8FF00] shrink-0 group-hover:scale-110 transition-transform" />
                       <div className="min-w-0">
@@ -2165,7 +2181,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           {sfx.name}
                         </p>
                         <p className="text-[10px] text-[#888888] font-mono-tabular">
-                          {sfx.duration.toFixed(2)}s · {sfx.category}
+                          {sfx.duration.toFixed(2)}s · {translateCategoryLabel(sfx.category, t)}
                         </p>
                       </div>
                     </button>
@@ -2178,7 +2194,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       }}
                       className="px-2.5 py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[11px] font-semibold text-white shrink-0 transition-colors cursor-pointer"
                     >
-                      + Add
+                      {t('addPlus')}
                     </button>
                   </div>
                 ))}
@@ -2207,7 +2223,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-[#090909] border border-dashed border-[#262626] hover:border-[#C8FF00] text-xs font-medium text-white transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5 text-[#C8FF00]" />
-                <span>Upload Background Music</span>
+                <span>{t('uploadBgMusic')}</span>
               </button>
 
               <div className="space-y-2.5">
@@ -2239,7 +2255,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             : 'bg-[#090909] border border-[#262626] text-[#888888] hover:text-white'
                         }`}
                       >
-                        {mood}
+                        {translateCategoryLabel(mood, t)}
                       </button>
                     );
                   })}
@@ -2270,8 +2286,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             await togglePreviewMusic(track, 0.55);
                             setPreviewMusicId(getPreviewingMusicId());
                           }}
-                          className="min-w-0 flex-1 text-left flex items-center gap-2.5 cursor-pointer group"
-                          title={isPreviewing ? 'Stop preview' : 'Preview music'}
+                          className="min-w-0 flex-1 text-start flex items-center gap-2.5 cursor-pointer group"
+                          title={track.name}
                         >
                           <div
                             className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
@@ -2291,7 +2307,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               {track.name}
                             </p>
                             <p className="text-[10px] text-[#888888]">
-                              {track.mood}
+                              {translateCategoryLabel(track.mood, t)}
                             </p>
                           </div>
                         </button>
@@ -2305,7 +2321,7 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           }}
                           className="px-2.5 py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[11px] font-semibold text-white shrink-0 transition-colors cursor-pointer"
                         >
-                          + Add
+                          {t('addPlus')}
                         </button>
                       </div>
                     );

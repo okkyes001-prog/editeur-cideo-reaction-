@@ -20,6 +20,7 @@ import { EditorWorkspace } from './components/EditorWorkspace';
 import { ProjectsDrawer } from './components/ProjectsDrawer';
 import { releaseMediaAsset } from './engine/compositor';
 import { clearClipMaskCache } from './engine/backgroundRemoval';
+import { I18nProvider } from './i18n/I18nContext';
 
 export default function App() {
   const [projects, setProjects] = useState<ClipProject[]>(INITIAL_PROJECTS);
@@ -112,7 +113,7 @@ export default function App() {
   };
 
   return (
-    <>
+    <I18nProvider>
       <EditorWorkspace
         key={activeProject.id}
         project={activeProject}
@@ -163,6 +164,6 @@ export default function App() {
           onClose={() => setShowProjectsDrawer(false)}
         />
       )}
-    </>
+    </I18nProvider>
   );
 }

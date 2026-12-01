@@ -15,6 +15,7 @@ import {
   subscribeMediaReady,
 } from '../engine/compositor';
 import { subscribeCutoutReady } from '../engine/backgroundRemoval';
+import { useI18n } from '../i18n/I18nContext';
 
 type DragHandle =
   | 'move'
@@ -152,6 +153,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onDropVideoFile,
   onUploadVideoForTrack,
 }) => {
+  const { t, isRtl } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageAreaRef = useRef<HTMLDivElement>(null);
   const emptyViralInputRef = useRef<HTMLInputElement>(null);
@@ -836,7 +838,10 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
         )}
 
         {baseClips.length === 0 && overlayClips.length === 0 && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-[#090909]/90">
+          <div
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-[#090909]/90"
+          >
             <input
               ref={emptyViralInputRef}
               type="file"
@@ -863,10 +868,10 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             />
 
             <p className="font-display text-sm font-semibold text-white">
-              Drop your media to start
+              {t('dropMediaStart')}
             </p>
             <p className="text-[11px] text-[#888888] mt-1 mb-4 max-w-[210px]">
-              Add a viral clip and a reaction video or photo to auto-build your split edit.
+              {t('dropMediaDesc')}
             </p>
 
             <div className="w-full max-w-[210px] space-y-2">
@@ -876,7 +881,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                 className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#C8FF00] hover:bg-[#b5e600] text-xs font-bold text-[#090909] transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Import Viral Media</span>
+                <span>{t('importViralMedia')}</span>
               </button>
               <button
                 type="button"
@@ -884,7 +889,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                 className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#191919] border border-[#262626] hover:border-[#C8FF00] text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[#C8FF00]" />
-                <span>Add Reaction Video / Photo</span>
+                <span>{t('addReactionMedia')}</span>
               </button>
             </div>
           </div>

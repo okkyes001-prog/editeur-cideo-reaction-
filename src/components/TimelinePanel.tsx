@@ -31,6 +31,7 @@ import {
   TextOverlay,
   VideoClip,
 } from '../types/editor';
+import { useI18n } from '../i18n/I18nContext';
 
 interface TimelinePanelProps {
   currentTime: number;
@@ -227,6 +228,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   onSplitAtPlayhead,
   onDeleteSelected,
 }) => {
+  const { t } = useI18n();
   const [pxPerSec, setPxPerSec] = useState(52);
   const [timelineHeight, setTimelineHeight] = useState(134);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -446,22 +448,22 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
           <button
             type="button"
             onClick={onSplitAtPlayhead}
-            title="Split clip at playhead (S)"
+            title={`${t('split')} (S)`}
             className="h-[19px] px-1.5 rounded bg-[#191919] hover:bg-[#262626] hover:text-[#C8FF00] border border-[#262626] text-[10px] font-medium text-white flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Scissors className="w-2.5 h-2.5" />
-            <span className="hidden sm:inline">Split</span>
+            <span className="hidden sm:inline">{t('split')}</span>
           </button>
 
           <button
             type="button"
             onClick={onDeleteSelected}
             disabled={!selection}
-            title="Delete selected item (Del)"
+            title={`${t('deleteLabel')} (Del)`}
             className="h-[19px] px-1.5 rounded bg-[#191919] hover:bg-[#262626] hover:text-red-400 border border-[#262626] text-[10px] font-medium text-white disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Trash2 className="w-2.5 h-2.5" />
-            <span className="hidden sm:inline">Delete</span>
+            <span className="hidden sm:inline">{t('deleteLabel')}</span>
           </button>
 
           <button
@@ -483,7 +485,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
             <button
               type="button"
               onClick={onToggleSeamlessBlend}
-              title="Toggle Seamless Blend layout"
+              title={t('seamlessBlend')}
               className={`h-[19px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                 activeLayout === 'split-blend'
                   ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909]'
@@ -497,8 +499,8 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
                     : 'text-[#C8FF00]'
                 }`}
               />
-              <span className="hidden md:inline">Seamless Blend</span>
-              <span className="md:hidden">Blend</span>
+              <span className="hidden md:inline">{t('seamlessBlend')}</span>
+              <span className="md:hidden">{t('blend')}</span>
             </button>
           )}
 
@@ -506,7 +508,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
             <button
               type="button"
               onClick={onToggleFrosted}
-              title="Toggle Frosted glass seam blur"
+              title={t('frosted')}
               className={`h-[19px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                 isFrostedActive
                   ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909]'
@@ -518,7 +520,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
                   isFrostedActive ? 'text-[#090909]' : 'text-[#C8FF00]'
                 }`}
               />
-              <span>Frosted</span>
+              <span>{t('frosted')}</span>
             </button>
           )}
         </div>
@@ -623,18 +625,18 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
           <button
             type="button"
             onClick={handleFitTimeline}
-            title="Auto-fit timeline to view"
+            title={t('fit')}
             className="h-[19px] px-1.5 rounded bg-[#090909] hover:bg-[#191919] hover:text-[#C8FF00] border border-[#262626] text-[9px] font-mono-tabular font-semibold text-[#888888] flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Maximize className="w-2.5 h-2.5" />
-            <span className="hidden sm:inline">FIT</span>
+            <span className="hidden sm:inline">{t('fit')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsCollapsed((c) => !c)}
-            title={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
-            aria-label={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
+            title={t('timeline')}
+            aria-label={t('timeline')}
             className={`h-[19px] px-1.5 rounded border text-[9px] font-mono-tabular font-medium flex items-center gap-1 transition-colors cursor-pointer ${
               isCollapsed
                 ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909] font-bold hover:bg-[#b5e600]'
@@ -644,7 +646,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
             {isCollapsed ? (
               <>
                 <ChevronUp className="w-2.5 h-2.5" />
-                <span>Timeline</span>
+                <span>{t('timeline')}</span>
               </>
             ) : (
               <ChevronDown className="w-2.5 h-2.5" />
@@ -659,7 +661,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
           {/* Left Compact Track Header Column */}
           <div className="w-[64px] shrink-0 border-r border-[#262626] bg-[#111111] flex flex-col z-20">
             <div className="h-[15px] sticky top-0 z-30 border-b border-[#262626] bg-[#141416] px-1.5 flex items-center justify-between text-[8px] font-mono-tabular font-semibold text-[#888888] uppercase tracking-wider shrink-0">
-              <span>TRK</span>
+              <span>{t('trk')}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#C8FF00]" />
             </div>
 
@@ -668,7 +670,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               <div className="h-[14px] rounded-[3px] px-1 flex items-center gap-1">
                 <Type className="w-2.5 h-2.5 text-[#FACC15] shrink-0" />
                 <span className="text-[9px] font-medium text-[#888888] truncate leading-none">
-                  Text
+                  {t('trkText')}
                 </span>
               </div>
 
@@ -676,7 +678,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               <div className="h-[17px] rounded-[3px] px-1 flex items-center gap-1">
                 <Layers className="w-2.5 h-2.5 text-[#38BDF8] shrink-0" />
                 <span className="text-[9px] font-medium text-[#888888] truncate leading-none">
-                  PIP
+                  {t('trkPip')}
                 </span>
               </div>
 
@@ -684,7 +686,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               <div className="h-[21px] rounded-[3px] bg-[#191919] border border-[#262626] px-1 flex items-center gap-1">
                 <Film className="w-2.5 h-2.5 text-[#C8FF00] shrink-0" />
                 <span className="text-[9px] font-semibold text-white truncate leading-none">
-                  Main
+                  {t('trkMain')}
                 </span>
               </div>
 
@@ -692,7 +694,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               <div className="h-[14px] rounded-[3px] px-1 flex items-center gap-1">
                 <Volume2 className="w-2.5 h-2.5 text-[#34D399] shrink-0" />
                 <span className="text-[9px] font-medium text-[#888888] truncate leading-none">
-                  SFX
+                  {t('trkSfx')}
                 </span>
               </div>
 
@@ -700,7 +702,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               <div className="h-[15px] rounded-[3px] px-1 flex items-center gap-1">
                 <Music className="w-2.5 h-2.5 text-[#C084FC] shrink-0" />
                 <span className="text-[9px] font-medium text-[#888888] truncate leading-none">
-                  Music
+                  {t('trkMusic')}
                 </span>
               </div>
             </div>

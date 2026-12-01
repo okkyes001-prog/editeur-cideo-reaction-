@@ -22,6 +22,7 @@ import {
   VideoClip,
 } from '../types/editor';
 import { TEXT_STYLE_PRESETS, TRANSITION_OPTIONS } from '../data/presets';
+import { translateTransitionLabel, useI18n } from '../i18n/I18nContext';
 
 interface RightInspectorProps {
   selection: SelectionTarget;
@@ -64,6 +65,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onUpdateMusic,
   onDeleteSelected,
 }) => {
+  const { t, isRtl } = useI18n();
   const asideClasses =
     'fixed top-14 right-3 z-40 w-[264px] max-h-[calc(100vh-5rem)] lg:absolute lg:top-3 lg:right-3 lg:w-[260px] lg:max-h-[calc(100%-24px)] rounded-xl border border-[#2a2a2e] bg-[#141416]/95 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex flex-col min-h-0 overflow-hidden';
 
@@ -78,20 +80,20 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   if (!hasSelectedItem) {
     return (
-      <aside className={asideClasses}>
+      <aside dir={isRtl ? 'rtl' : 'ltr'} className={asideClasses}>
         <div className="px-3 py-2 bg-[#1a1a1d]/90 border-b border-[#262626] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 text-[#C8FF00]" />
             <h2 className="font-display text-[11px] font-semibold text-white">
-              Edit Element
+              {t('editElement')}
             </h2>
           </div>
           {onCloseMobile && (
             <button
               type="button"
               onClick={onCloseMobile}
-              aria-label="Close properties"
-              title="Close"
+              aria-label={t('closePanel')}
+              title={t('closePanel')}
               className="p-1 rounded text-[#888888] hover:text-white hover:bg-[#262626] transition-colors cursor-pointer"
             >
               <X className="w-3 h-3" />
@@ -101,8 +103,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           <p className="text-[11px] text-[#888888] leading-snug">
-            Click any clip, text, sound, or music on the preview or timeline to
-            control its settings here.
+            {t('selectPrompt')}
           </p>
 
           {onSelect &&
@@ -113,7 +114,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               musicClips.length > 0) && (
               <div className="space-y-1.5 pt-2 border-t border-[#262626]">
                 <span className="text-[10px] font-medium text-[#888888] block">
-                  Quick Select
+                  {t('quickSelect')}
                 </span>
                 <div className="space-y-1">
                   {overlayClips.map((c) => (
@@ -195,7 +196,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   }
 
   return (
-    <aside className={asideClasses}>
+    <aside dir={isRtl ? 'rtl' : 'ltr'} className={asideClasses}>
       <div className="px-3 py-2 bg-[#1a1a1d]/90 border-b border-[#262626] flex items-center justify-between shrink-0 gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           {selectedClip ? (
@@ -211,13 +212,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <h2 className="font-display text-[11px] font-semibold text-white truncate leading-tight">
               {selectedClip
                 ? selectedClip.track === 'overlay'
-                  ? `Reaction · ${selectedClip.label}`
-                  : `Viral · ${selectedClip.label}`
+                  ? `V2 · ${selectedClip.label}`
+                  : `V1 · ${selectedClip.label}`
                 : selectedText
-                ? 'Text Properties'
+                ? t('textProperties')
                 : selectedMusic
-                ? `Music · ${selectedMusic.label}`
-                : `SFX · ${selectedSfx?.label ?? 'Sound'}`}
+                ? `${t('trkMusic')} · ${selectedMusic.label}`
+                : `${t('trkSfx')} · ${selectedSfx?.label ?? ''}`}
             </h2>
           </div>
         </div>
@@ -226,7 +227,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           <button
             type="button"
             onClick={onDeleteSelected}
-            title="Delete selected"
+            title={t('deleteLabel')}
             className="p-1 rounded text-[#888888] hover:text-red-400 hover:bg-[#262626] transition-colors cursor-pointer"
           >
             <Trash2 className="w-3 h-3" />
@@ -235,8 +236,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <button
               type="button"
               onClick={onCloseMobile}
-              aria-label="Close properties"
-              title="Close"
+              aria-label={t('closePanel')}
+              title={t('closePanel')}
               className="p-1 rounded text-[#888888] hover:text-white hover:bg-[#262626] transition-colors cursor-pointer"
             >
               <X className="w-3 h-3" />
@@ -252,7 +253,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="space-y-2.5">
                 <div className="space-y-1">
                   <span className="text-[10px] text-[#888888] block">
-                    Frame Fit
+                    {t('frameFit')}
                   </span>
                   <div className="grid grid-cols-2 gap-1">
                     {(['cover', 'contain'] as const).map((fitMode) => (
@@ -271,7 +272,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                             : 'bg-[#090909] border border-[#262626] text-[#888888] hover:text-white'
                         }`}
                       >
-                        {fitMode === 'cover' ? 'Fill Frame' : 'Fit + Blur BG'}
+                        {fitMode === 'cover' ? t('fillFrame') : t('fitBlurBg')}
                       </button>
                     ))}
                   </div>
@@ -291,7 +292,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       }
                       className="w-full py-1 rounded bg-[#090909] border border-[#262626] hover:border-[#C8FF00] text-[9px] font-medium text-[#888888] hover:text-white transition-colors cursor-pointer"
                     >
-                      Reset Edge Crop
+                      {t('resetEdgeCrop')}
                     </button>
                   )}
                 </div>
@@ -299,7 +300,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Scale</span>
+                      <span className="text-[#888888]">{t('scale')}</span>
                       <span className="font-mono-tabular text-white">
                         {Math.round(selectedClip.scale * 100)}%
                       </span>
@@ -320,7 +321,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Opacity</span>
+                      <span className="text-[#888888]">{t('opacity')}</span>
                       <span className="font-mono-tabular text-white">
                         {Math.round((selectedClip.opacity ?? 1) * 100)}%
                       </span>
@@ -343,10 +344,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Radius</span>
+                      <span className="text-[#888888]">{t('radius')}</span>
                       <span className="font-mono-tabular text-white">
                         {selectedClip.borderRadius >= 900
-                          ? 'Circle'
+                          ? t('circle')
                           : `${selectedClip.borderRadius}px`}
                       </span>
                     </div>
@@ -366,7 +367,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Speed</span>
+                      <span className="text-[#888888]">{t('speed')}</span>
                       <span className="font-mono-tabular text-white">
                         {(selectedClip.speed ?? 1).toFixed(2).replace(/\.00$/, '')}x
                       </span>
@@ -390,7 +391,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="pt-1.5 border-t border-[#262626] space-y-1.5">
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Edge Feather</span>
+                      <span className="text-[#888888]">{t('edgeFeather')}</span>
                       <span className="font-mono-tabular text-white">
                         {selectedClip.feather ?? 0}%
                       </span>
@@ -418,16 +419,16 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   {(selectedClip.feather ?? 0) > 0 && (
                     <div>
                       <span className="text-[9px] text-[#888888] block mb-1">
-                        Blend Edge
+                        {t('blendEdge')}
                       </span>
                       <div className="grid grid-cols-5 gap-1">
                         {(
                           [
-                            { id: 'all', label: 'All' },
-                            { id: 'top', label: 'Top' },
-                            { id: 'bottom', label: 'Btm' },
-                            { id: 'left', label: 'Left' },
-                            { id: 'right', label: 'Right' },
+                            { id: 'all', label: t('edgeAll') },
+                            { id: 'top', label: t('edgeTop') },
+                            { id: 'bottom', label: t('edgeBtm') },
+                            { id: 'left', label: t('edgeLeft') },
+                            { id: 'right', label: t('edgeRight') },
                           ] as Array<{ id: FeatherEdge; label: string }>
                         ).map((opt) => {
                           const active =
@@ -459,7 +460,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[#262626]">
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Duration</span>
+                      <span className="text-[#888888]">{t('duration')}</span>
                       <span className="font-mono-tabular text-white">
                         {selectedClip.duration.toFixed(1)}s
                       </span>
@@ -481,7 +482,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Volume</span>
+                      <span className="text-[#888888]">{t('volume')}</span>
                       <span className="font-mono-tabular text-white">
                         {Math.round(selectedClip.volume * 100)}%
                       </span>
@@ -504,7 +505,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex justify-between text-[9px] mb-0.5">
-                      <span className="text-[#888888]">Fade In</span>
+                      <span className="text-[#888888]">{t('fadeIn')}</span>
                       <span className="font-mono-tabular text-white">
                         {(selectedClip.fadeIn ?? 0).toFixed(1)}s
                       </span>
@@ -525,7 +526,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   </div>
                   <div>
                     <div className="flex justify-between text-[9px] mb-0.5">
-                      <span className="text-[#888888]">Fade Out</span>
+                      <span className="text-[#888888]">{t('fadeOut')}</span>
                       <span className="font-mono-tabular text-white">
                         {(selectedClip.fadeOut ?? 0).toFixed(1)}s
                       </span>
@@ -550,7 +551,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="space-y-1.5 pt-1.5 border-t border-[#262626]">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-medium text-white">
-                      Color &amp; Flip
+                      {t('colorAndFlip')}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -560,7 +561,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                             flipH: !selectedClip.flipH,
                           })
                         }
-                        title="Flip horizontally"
+                        title={t('flip')}
                         className={`px-1.5 py-0.5 rounded text-[9px] font-medium flex items-center gap-1 border transition-colors cursor-pointer ${
                           selectedClip.flipH
                             ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909] font-bold'
@@ -568,7 +569,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         }`}
                       >
                         <FlipHorizontal className="w-2.5 h-2.5" />
-                        <span>Flip</span>
+                        <span>{t('flip')}</span>
                       </button>
                       {((selectedClip.brightness ?? 100) !== 100 ||
                         (selectedClip.contrast ?? 100) !== 100 ||
@@ -584,7 +585,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           }
                           className="text-[9px] text-[#888888] hover:text-white cursor-pointer"
                         >
-                          Reset
+                          {t('reset')}
                         </button>
                       )}
                     </div>
@@ -593,7 +594,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <div className="flex justify-between text-[9px] mb-0.5">
-                        <span className="text-[#888888]">Bright</span>
+                        <span className="text-[#888888]">{t('bright')}</span>
                         <span className="font-mono-tabular text-white">
                           {selectedClip.brightness ?? 100}%
                         </span>
@@ -614,7 +615,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                     <div>
                       <div className="flex justify-between text-[9px] mb-0.5">
-                        <span className="text-[#888888]">Contrast</span>
+                        <span className="text-[#888888]">{t('contrast')}</span>
                         <span className="font-mono-tabular text-white">
                           {selectedClip.contrast ?? 100}%
                         </span>
@@ -635,7 +636,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                     <div>
                       <div className="flex justify-between text-[9px] mb-0.5">
-                        <span className="text-[#888888]">Sat</span>
+                        <span className="text-[#888888]">{t('sat')}</span>
                         <span className="font-mono-tabular text-white">
                           {selectedClip.saturate ?? 100}%
                         </span>
@@ -659,7 +660,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
               <div className="space-y-1 pt-2 border-t border-[#262626]">
                 <label className="text-[10px] font-medium text-[#888888] block">
-                  Dynamic Transition
+                  {t('dynamicTransition')}
                 </label>
                 <select
                   value={selectedClip.transitionIn}
@@ -672,9 +673,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   }
                   className="w-full bg-[#090909] border border-[#262626] focus:border-[#C8FF00] rounded px-2 py-1 text-[11px] text-white outline-none cursor-pointer"
                 >
-                  {TRANSITION_OPTIONS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
+                  {TRANSITION_OPTIONS.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {translateTransitionLabel(tr.id, tr.label, t)}
                     </option>
                   ))}
                 </select>
@@ -687,7 +688,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-[10px] font-medium text-[#888888]">
-                    Caption Text
+                    {t('captionText')}
                   </label>
                   <div className="flex items-center gap-1">
                     <button
@@ -734,7 +735,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
               <div className="space-y-1.5 pt-1.5 border-t border-[#262626]">
                 <label className="text-[10px] font-medium text-[#888888] block">
-                  Style
+                  {t('style')}
                 </label>
                 <div className="grid grid-cols-2 gap-1">
                   {TEXT_STYLE_PRESETS.map((preset) => (
@@ -768,7 +769,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Font Size</span>
+                      <span className="text-[#888888]">{t('fontSize')}</span>
                       <span className="font-mono-tabular text-white">
                         {selectedText.fontSize}px
                       </span>
@@ -789,7 +790,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5">
-                      <span className="text-[#888888]">Duration</span>
+                      <span className="text-[#888888]">{t('duration')}</span>
                       <span className="font-mono-tabular text-white">
                         {selectedText.duration.toFixed(1)}s
                       </span>
@@ -813,7 +814,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-1.5">
                   <div>
                     <label className="text-[9px] text-[#888888] block mb-0.5">
-                      Text Color
+                      {t('textColor')}
                     </label>
                     <input
                       type="color"
@@ -826,7 +827,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   </div>
                   <div>
                     <label className="text-[9px] text-[#888888] block mb-0.5">
-                      Box Color
+                      {t('boxColor')}
                     </label>
                     <input
                       type="color"
@@ -843,7 +844,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
                 <div>
                   <label className="text-[10px] font-medium text-[#888888] block mb-1">
-                    Animation
+                    {t('animation')}
                   </label>
                   <select
                     value={selectedText.animation}
@@ -854,11 +855,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     }
                     className="w-full bg-[#090909] border border-[#262626] focus:border-[#C8FF00] rounded px-2 py-1 text-[11px] text-white outline-none cursor-pointer"
                   >
-                    <option value="pop">Spring Pop</option>
-                    <option value="slide-up">Slide Up</option>
-                    <option value="typewriter">Typewriter</option>
-                    <option value="fade">Clean Fade</option>
-                    <option value="none">Static</option>
+                    <option value="pop">{t('animPop')}</option>
+                    <option value="slide-up">{t('animSlideUp')}</option>
+                    <option value="typewriter">{t('animTypewriter')}</option>
+                    <option value="fade">{t('animFade')}</option>
+                    <option value="none">{t('animNone')}</option>
                   </select>
                 </div>
               </div>
@@ -872,14 +873,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   {selectedSfx.label}
                 </p>
                 <p className="text-[10px] text-[#888888] font-mono-tabular mt-0.5">
-                  Starts at {selectedSfx.startTime.toFixed(1)}s ·{' '}
+                  {t('startsAt')} {selectedSfx.startTime.toFixed(1)}s ·{' '}
                   {selectedSfx.duration.toFixed(1)}s
                 </p>
               </div>
 
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="text-[#888888]">SFX Volume</span>
+                  <span className="text-[#888888]">{t('sfxVolume')}</span>
                   <span className="font-mono-tabular text-white">
                     {Math.round(selectedSfx.volume * 100)}%
                   </span>
@@ -901,7 +902,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <div className="flex justify-between text-[10px] mb-1">
-                    <span className="text-[#888888]">Fade In</span>
+                    <span className="text-[#888888]">{t('fadeIn')}</span>
                     <span className="font-mono-tabular text-white">
                       {(selectedSfx.fadeIn ?? 0).toFixed(1)}s
                     </span>
@@ -922,7 +923,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
                 <div>
                   <div className="flex justify-between text-[10px] mb-1">
-                    <span className="text-[#888888]">Fade Out</span>
+                    <span className="text-[#888888]">{t('fadeOut')}</span>
                     <span className="font-mono-tabular text-white">
                       {(selectedSfx.fadeOut ?? 0).toFixed(1)}s
                     </span>
@@ -953,13 +954,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </p>
                 <p className="text-[10px] text-[#888888] font-mono-tabular mt-0.5">
                   {selectedMusic.startTime.toFixed(1)}s ·{' '}
-                  {selectedMusic.duration.toFixed(1)}s loop
+                  {selectedMusic.duration.toFixed(1)}s {t('loopLabel')}
                 </p>
               </div>
 
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="text-[#888888]">Music Volume</span>
+                  <span className="text-[#888888]">{t('musicVolume')}</span>
                   <span className="font-mono-tabular text-white">
                     {Math.round(selectedMusic.volume * 100)}%
                   </span>
@@ -981,7 +982,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <div className="flex justify-between text-[10px] mb-1">
-                    <span className="text-[#888888]">Fade In</span>
+                    <span className="text-[#888888]">{t('fadeIn')}</span>
                     <span className="font-mono-tabular text-white">
                       {(selectedMusic.fadeIn ?? 0).toFixed(1)}s
                     </span>
@@ -1002,7 +1003,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
                 <div>
                   <div className="flex justify-between text-[10px] mb-1">
-                    <span className="text-[#888888]">Fade Out</span>
+                    <span className="text-[#888888]">{t('fadeOut')}</span>
                     <span className="font-mono-tabular text-white">
                       {(selectedMusic.fadeOut ?? 0).toFixed(1)}s
                     </span>
@@ -1025,7 +1026,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="text-[#888888]">Duration</span>
+                  <span className="text-[#888888]">{t('duration')}</span>
                   <span className="font-mono-tabular text-white">
                     {selectedMusic.duration.toFixed(1)}s
                   </span>

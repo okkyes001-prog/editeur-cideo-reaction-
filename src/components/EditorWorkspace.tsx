@@ -41,6 +41,7 @@ import {
   detectSpeechSegmentsFromUrl,
   TimedCaptionCue,
 } from '../engine/captions';
+import { useI18n } from '../i18n/I18nContext';
 
 interface EditorWorkspaceProps {
   project: ClipProject;
@@ -231,6 +232,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onExportComplete,
   onOpenProjects,
 }) => {
+  const { t, isRtl } = useI18n();
   const [activeTab, setActiveTab] = useState<LeftToolTab>('videos');
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -1269,16 +1271,19 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       />
 
       {showBrowserWarning && (
-        <div className="bg-[#191919] border-b border-[#C8FF00]/35 px-4 py-1.5 flex items-center justify-between gap-3 text-[11px] text-[#F4F4F5] shrink-0">
+        <div
+          dir={isRtl ? 'rtl' : 'ltr'}
+          className="bg-[#191919] border-b border-[#C8FF00]/35 px-4 py-1.5 flex items-center justify-between gap-3 text-[11px] text-[#F4F4F5] shrink-0"
+        >
           <span>
-            For hardware-accelerated fast MP4 export, open Klivaro in{' '}
-            <strong className="text-[#C8FF00]">Chrome</strong> or{' '}
-            <strong className="text-[#C8FF00]">Safari</strong> (outside in-app browsers).
+            {t('browserNoticePrefix')}{' '}
+            <strong className="text-[#C8FF00]">Chrome</strong> {t('browserNoticeOr')}{' '}
+            <strong className="text-[#C8FF00]">Safari</strong> {t('browserNoticeSuffix')}
           </span>
           <button
             type="button"
             onClick={() => setShowBrowserWarning(false)}
-            aria-label="Dismiss browser notice"
+            aria-label={t('closePanel')}
             className="p-0.5 text-[#888888] hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
@@ -1362,20 +1367,22 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileInspectorOpen(true)}
-                title="Open Properties"
+                title={t('editElement')}
                 className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#191919]/95 border border-[#262626] hover:border-[#C8FF00] text-[11px] font-semibold text-white shadow-lg transition-colors cursor-pointer"
               >
                 <Sliders className="w-3.5 h-3.5 text-[#C8FF00]" />
                 <span>
                   {selectedClip
-                    ? `Edit · ${selectedClip.track === 'overlay' ? 'V2' : 'V1'}`
+                    ? selectedClip.track === 'overlay'
+                      ? t('editBtnV2')
+                      : t('editBtnV1')
                     : selectedText
-                    ? 'Edit · Text'
+                    ? t('editBtnText')
                     : selectedSfx
-                    ? 'Edit · SFX'
+                    ? t('editBtnSfx')
                     : selectedMusic
-                    ? 'Edit · Music'
-                    : 'Edit'}
+                    ? t('editBtnMusic')
+                    : t('editBtn')}
                 </span>
               </button>
             )}
