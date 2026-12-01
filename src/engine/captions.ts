@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+import { sanitizeDisplayText } from '../utils/security';
 
 export interface TimedCaptionCue {
   startTime: number;
@@ -29,6 +30,7 @@ function parseTimestampToSeconds(raw: string): number {
  */
 export function parseSubtitleFile(content: string): TimedCaptionCue[] {
   const normalized = content
+    .slice(0, 2 * 1024 * 1024)
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n');
@@ -36,7 +38,8 @@ export function parseSubtitleFile(content: string): TimedCaptionCue[] {
   const blocks = normalized
     .split(/\n{2,}/)
     .map((b) => b.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 2000);
 
   const cues: TimedCaptionCue[] = [];
   const timeRegex =
@@ -53,11 +56,11 @@ export function parseSubtitleFile(content: string): TimedCaptionCue[] {
 
     const startTime = Math.max(0, parseTimestampToSeconds(match[1]));
     const endTime = Math.max(startTime + 0.4, parseTimestampToSeconds(match[2]));
-    const text = lines
+    const rawText = lines
       .slice(timingLineIdx + 1)
       .join(' ')
-      .replace(/<[^>]+>/g, '')
-      .trim();
+      .replace(/<[^>]+>/g, '');
+    const text = sanitizeDisplayText(rawText, 300);
 
     if (!text) continue;
     cues.push({

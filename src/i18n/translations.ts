@@ -280,6 +280,8 @@ const en = {
   downloadMp4: 'Download MP4',
   done: 'Done',
   tryAgain: 'Try Again',
+  localPrivateBadge: 'Local & Encrypted',
+  killCamMic: 'Cut Cam/Mic',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -519,6 +521,8 @@ const ar: TranslationDict = {
   downloadMp4: 'تحميل MP4',
   done: 'تم',
   tryAgain: 'إعادة المحاولة',
+  localPrivateBadge: 'محلي ومشفر 100%',
+  killCamMic: 'قطع الكاميرا/الصوت',
 };
 
 const fr: TranslationDict = {
@@ -755,6 +759,8 @@ const fr: TranslationDict = {
   downloadMp4: 'Télécharger MP4',
   done: 'Terminé',
   tryAgain: 'Réessayer',
+  localPrivateBadge: 'Local et chiffré',
+  killCamMic: 'Couper Cam/Mic',
 };
 
 const es: TranslationDict = {
@@ -991,6 +997,8 @@ const es: TranslationDict = {
   downloadMp4: 'Descargar MP4',
   done: 'Listo',
   tryAgain: 'Reintentar',
+  localPrivateBadge: 'Local y cifrado',
+  killCamMic: 'Cortar Cam/Mic',
 };
 
 const pt: TranslationDict = {
@@ -1227,6 +1235,8 @@ const pt: TranslationDict = {
   downloadMp4: 'Baixar MP4',
   done: 'Concluir',
   tryAgain: 'Tentar Novamente',
+  localPrivateBadge: 'Local e Criptografado',
+  killCamMic: 'Cortar Cam/Mic',
 };
 
 const de: TranslationDict = {
@@ -1463,6 +1473,8 @@ const de: TranslationDict = {
   downloadMp4: 'MP4 herunterladen',
   done: 'Fertig',
   tryAgain: 'Erneut versuchen',
+  localPrivateBadge: 'Lokal & Verschlüsselt',
+  killCamMic: 'Kam/Mikro aus',
 };
 
 const tr: TranslationDict = {
@@ -1699,6 +1711,8 @@ const tr: TranslationDict = {
   downloadMp4: 'MP4 İndir',
   done: 'Bitti',
   tryAgain: 'Tekrar Dene',
+  localPrivateBadge: 'Yerel ve Şifreli',
+  killCamMic: 'Kam/Mik Kapat',
 };
 
 const id: TranslationDict = {
@@ -1935,6 +1949,8 @@ const id: TranslationDict = {
   downloadMp4: 'Unduh MP4',
   done: 'Selesai',
   tryAgain: 'Coba Lagi',
+  localPrivateBadge: 'Lokal & Terenkripsi',
+  killCamMic: 'Matikan Kam/Mik',
 };
 
 const hi: TranslationDict = {
@@ -2171,6 +2187,8 @@ const hi: TranslationDict = {
   downloadMp4: 'MP4 डाउनलोड करें',
   done: 'पूर्ण',
   tryAgain: 'पुनः प्रयास करें',
+  localPrivateBadge: 'लोकल व सुरक्षित',
+  killCamMic: 'कैमरा/माइक बंद',
 };
 
 const ja: TranslationDict = {
@@ -2407,6 +2425,8 @@ const ja: TranslationDict = {
   downloadMp4: 'MP4を保存',
   done: '完了',
   tryAgain: '再試行',
+  localPrivateBadge: 'ローカル暗号化',
+  killCamMic: 'カメラ/マイク遮断',
 };
 
 const ko: TranslationDict = {
@@ -2643,6 +2663,8 @@ const ko: TranslationDict = {
   downloadMp4: 'MP4 다운로드',
   done: '완료',
   tryAgain: '다시 시도',
+  localPrivateBadge: '로컬 암호화 처리',
+  killCamMic: '카메라/마이크 차단',
 };
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {

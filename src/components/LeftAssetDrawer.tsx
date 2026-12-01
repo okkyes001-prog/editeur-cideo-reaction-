@@ -11,8 +11,10 @@ import {
   Music,
   Play,
   Plus,
+  Power,
   Scissors,
   SeparatorHorizontal,
+  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -66,6 +68,11 @@ import {
   translateTransitionLabel,
   useI18n,
 } from '../i18n/I18nContext';
+import {
+  isValidImageUpload,
+  MAX_SUBTITLE_FILE_BYTES,
+  stopMediaStreamTracks,
+} from '../utils/security';
 
 export type LeftToolTab =
   | 'videos'
@@ -218,7 +225,31 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
       unsubAi();
       stopPreviewAudio();
       if (voiceTimerRef.current) window.clearInterval(voiceTimerRef.current);
-      micStreamRef.current?.getTracks().forEach((t) => t.stop());
+      if (webcamTimerRef.current) window.clearInterval(webcamTimerRef.current);
+      if (webcamRafRef.current !== null) {
+        cancelAnimationFrame(webcamRafRef.current);
+        webcamRafRef.current = null;
+      }
+      try {
+        mediaRecorderRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      try {
+        webcamRecorderRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      stopMediaStreamTracks(micStreamRef.current);
+      micStreamRef.current = null;
+      stopMediaStreamTracks(webcamStreamRef.current);
+      webcamStreamRef.current = null;
+      try {
+        void webcamAudioCtxRef.current?.close();
+      } catch {
+        // Ignore
+      }
+      webcamAudioCtxRef.current = null;
       try {
         speechRecRef.current?.stop();
       } catch {
@@ -392,6 +423,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
   const webcamChunksRef = useRef<BlobPart[]>([]);
   const webcamTimerRef = useRef<number | null>(null);
   const webcamStartRef = useRef<number>(0);
+  const webcamRafRef = useRef<number | null>(null);
+  const webcamAudioCtxRef = useRef<AudioContext | null>(null);
 
   const startWebcamModal = async () => {
     setWebcamError(null);
@@ -424,12 +457,13 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
             ctx.fillStyle = '#FFFFFF';
             ctx.font = '24px sans-serif';
             ctx.fillText(new Date().toLocaleTimeString(), 360, 660);
-            requestAnimationFrame(drawFrame);
+            webcamRafRef.current = requestAnimationFrame(drawFrame);
           };
           drawFrame();
           const canvasStream = (canvas as unknown as { captureStream: (fps?: number) => MediaStream }).captureStream(30);
           try {
             const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+            webcamAudioCtxRef.current = audioCtx;
             const osc = audioCtx.createOscillator();
             const dst = audioCtx.createMediaStreamDestination();
             osc.connect(dst);
@@ -449,12 +483,26 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
   };
 
   const closeWebcamModal = () => {
-    if (webcamTimerRef.current) window.clearInterval(webcamTimerRef.current);
+    if (webcamTimerRef.current) {
+      window.clearInterval(webcamTimerRef.current);
+      webcamTimerRef.current = null;
+    }
+    if (webcamRafRef.current !== null) {
+      cancelAnimationFrame(webcamRafRef.current);
+      webcamRafRef.current = null;
+    }
     try {
       webcamRecorderRef.current?.stop();
     } catch {}
-    webcamStreamRef.current?.getTracks().forEach((t) => t.stop());
+    stopMediaStreamTracks(webcamStreamRef.current);
     webcamStreamRef.current = null;
+    if (webcamVideoElRef.current) {
+      webcamVideoElRef.current.srcObject = null;
+    }
+    try {
+      void webcamAudioCtxRef.current?.close();
+    } catch {}
+    webcamAudioCtxRef.current = null;
     setIsRecordingWebcam(false);
     setIsWebcamActive(false);
   };
@@ -638,6 +686,21 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
                     <span>{String(Math.floor(webcamSeconds / 60)).padStart(2, '0')}:{String(webcamSeconds % 60).padStart(2, '0')}</span>
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[10px]">
+                  <span className="inline-flex items-center gap-1 text-emerald-300 font-medium truncate">
+                    <ShieldCheck className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{t('localPrivateBadge')}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={closeWebcamModal}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-300 font-semibold shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Power className="w-2.5 h-2.5" />
+                    <span>{t('killCamMic')}</span>
+                  </button>
                 </div>
 
                 {webcamError && (
@@ -1512,12 +1575,12 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (!file) return;
+                              e.target.value = '';
+                              if (!file || !isValidImageUpload(file)) return;
                               const url = URL.createObjectURL(file);
                               onUpdateClip(cutoutTargetClip.id, {
                                 bgImageUrl: url,
                               });
-                              e.target.value = '';
                             }}
                           />
                           <button
@@ -1955,6 +2018,10 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                       const file = e.target.files?.[0];
                       e.target.value = '';
                       if (!file || !onAddTimedCaptions) return;
+                      if (file.size <= 0 || file.size > MAX_SUBTITLE_FILE_BYTES) {
+                        setCaptionStatus('Subtitle file must be under 2 MB.');
+                        return;
+                      }
                       const txt = await file.text();
                       const cues = parseSubtitleFile(txt);
                       if (cues.length > 0) {

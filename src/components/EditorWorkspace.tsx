@@ -42,6 +42,7 @@ import {
   TimedCaptionCue,
 } from '../engine/captions';
 import { useI18n } from '../i18n/I18nContext';
+import { isSafeMediaUrl, sanitizeDisplayText } from '../utils/security';
 
 interface EditorWorkspaceProps {
   project: ClipProject;
@@ -594,13 +595,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         Math.min(60, Number(duration.toFixed(1)))
       );
       const meta = await readUploadedImageMetadata(file, suggestedDur);
+      if (!isSafeMediaUrl(meta.srcUrl)) return;
+      const safeName =
+        sanitizeDisplayText(file.name.replace(/\.[^.]+$/, ''), 80) || 'Image';
       const asset: MediaAsset = {
         id: `asset-img-${Date.now()}`,
-        name: file.name.replace(/\.[^.]+$/, ''),
+        name: safeName,
         kind: 'uploaded',
         mediaType: 'image',
         srcUrl: meta.srcUrl,
-        thumbnailUrl: meta.thumbnailUrl,
+        thumbnailUrl: isSafeMediaUrl(meta.thumbnailUrl)
+          ? meta.thumbnailUrl
+          : '',
         duration: meta.duration,
         width: meta.width,
         height: meta.height,
@@ -609,13 +615,18 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       handleAddClipToTrack(asset, track, true);
     } else {
       const meta = await readUploadedVideoMetadata(file);
+      if (!isSafeMediaUrl(meta.srcUrl)) return;
+      const safeName =
+        sanitizeDisplayText(file.name.replace(/\.[^.]+$/, ''), 80) || 'Video';
       const asset: MediaAsset = {
         id: `asset-up-${Date.now()}`,
-        name: file.name.replace(/\.[^.]+$/, ''),
+        name: safeName,
         kind: 'uploaded',
         mediaType: 'video',
         srcUrl: meta.srcUrl,
-        thumbnailUrl: meta.thumbnailUrl,
+        thumbnailUrl: isSafeMediaUrl(meta.thumbnailUrl)
+          ? meta.thumbnailUrl
+          : '',
         duration: meta.duration,
         width: meta.width,
         height: meta.height,
@@ -628,11 +639,13 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const handleUploadSfxFiles = async (files: FileList) => {
     const created: SoundEffectAsset[] = [];
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('audio/')) continue;
+      if (!file.type.startsWith('audio/') || file.size <= 0) continue;
       const meta = await readUploadedAudioDuration(file);
+      if (!isSafeMediaUrl(meta.srcUrl)) continue;
       created.push({
         id: `sfx-up-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        name: file.name.replace(/\.[^.]+$/, ''),
+        name:
+          sanitizeDisplayText(file.name.replace(/\.[^.]+$/, ''), 80) || 'Audio',
         kind: 'uploaded',
         duration: meta.duration,
         srcUrl: meta.srcUrl,
@@ -647,11 +660,13 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const handleUploadMusicFiles = async (files: FileList) => {
     const created: MusicAsset[] = [];
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('audio/')) continue;
+      if (!file.type.startsWith('audio/') || file.size <= 0) continue;
       const meta = await readUploadedAudioDuration(file);
+      if (!isSafeMediaUrl(meta.srcUrl)) continue;
       created.push({
         id: `mus-up-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        name: file.name.replace(/\.[^.]+$/, ''),
+        name:
+          sanitizeDisplayText(file.name.replace(/\.[^.]+$/, ''), 80) || 'Music',
         kind: 'uploaded',
         duration: meta.duration,
         srcUrl: meta.srcUrl,
@@ -1260,7 +1275,10 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           onOpenProjects();
         }}
         onTitleChange={(nextTitle) =>
-          commitProjectChange({ ...project, title: nextTitle }, false)
+          commitProjectChange(
+            { ...project, title: sanitizeDisplayText(nextTitle, 80, false) },
+            false
+          )
         }
         onUndo={handleUndo}
         onRedo={handleRedo}
