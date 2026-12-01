@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpDown,
+  Camera,
   Captions,
   Film,
   ImagePlus,
@@ -53,6 +54,7 @@ import {
   AiModelStatus,
   getAiModelError,
   getAiModelStatus,
+  getAiModelTier,
   preloadAiSegmenter,
   retryAiSegmenter,
   subscribeAiModelStatus,
@@ -75,6 +77,7 @@ const CUTOUT_GRADIENT_SWATCHES: Array<{ label: string; c1: string; c2: string }>
   { label: 'Studio', c1: '#18181B', c2: '#3F3F46' },
 ];
 const CUTOUT_CHROMA_SWATCHES = ['#00FF00', '#0055FF', '#FFFFFF'];
+const CUTOUT_OUTLINE_SWATCHES = ['#FFFFFF', '#C8FF00', '#00E5FF', '#FF3366'];
 
 interface LeftAssetDrawerProps {
   assets: MediaAsset[];
@@ -115,6 +118,11 @@ interface LeftAssetDrawerProps {
   onAddSoundEffect: (sfxAsset: SoundEffectAsset) => void;
   onAddMusicClip: (musicAsset: MusicAsset) => void;
   onApplyTransitionToSelected: (transition: TransitionType) => void;
+  isPlaying?: boolean;
+  onTogglePlay?: () => void;
+  onAddRecordedReaction?: (blob: Blob, durationSec: number) => void;
+  baseVolume?: number;
+  onUpdateBaseVolume?: (vol: number) => void;
 }
 
 export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
@@ -150,6 +158,11 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
   onAddSoundEffect,
   onAddMusicClip,
   onApplyTransitionToSelected,
+  isPlaying = false,
+  onTogglePlay,
+  onAddRecordedReaction,
+  baseVolume = 1,
+  onUpdateBaseVolume,
 }) => {
   const viralInputRef = useRef<HTMLInputElement>(null);
   const reactionInputRef = useRef<HTMLInputElement>(null);
@@ -361,6 +374,134 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
     }
   }, [activeTab, isTimelinePlaying, previewMusicId]);
 
+  const [isWebcamActive, setIsWebcamActive] = useState(false);
+  const [isRecordingWebcam, setIsRecordingWebcam] = useState(false);
+  const [webcamSeconds, setWebcamSeconds] = useState(0);
+  const [webcamError, setWebcamError] = useState<string | null>(null);
+  const webcamVideoElRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const webcamRecorderRef = useRef<MediaRecorder | null>(null);
+  const webcamChunksRef = useRef<BlobPart[]>([]);
+  const webcamTimerRef = useRef<number | null>(null);
+  const webcamStartRef = useRef<number>(0);
+
+  const startWebcamModal = async () => {
+    setWebcamError(null);
+    setIsWebcamActive(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 720 }, height: { ideal: 1280 } },
+        audio: true,
+      });
+      webcamStreamRef.current = stream;
+      if (webcamVideoElRef.current) {
+        webcamVideoElRef.current.srcObject = stream;
+      }
+    } catch {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 720;
+        canvas.height = 1280;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          let hue = 0;
+          const drawFrame = () => {
+            hue = (hue + 1) % 360;
+            ctx.fillStyle = `hsl(${hue}, 70%, 15%)`;
+            ctx.fillRect(0, 0, 720, 1280);
+            ctx.fillStyle = '#C8FF00';
+            ctx.font = 'bold 36px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Live Reaction Cam (Active)', 360, 600);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '24px sans-serif';
+            ctx.fillText(new Date().toLocaleTimeString(), 360, 660);
+            requestAnimationFrame(drawFrame);
+          };
+          drawFrame();
+          const canvasStream = (canvas as unknown as { captureStream: (fps?: number) => MediaStream }).captureStream(30);
+          try {
+            const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const dst = audioCtx.createMediaStreamDestination();
+            osc.connect(dst);
+            osc.start();
+            dst.stream.getAudioTracks().forEach(t => canvasStream.addTrack(t));
+          } catch {}
+          webcamStreamRef.current = canvasStream;
+          if (webcamVideoElRef.current) {
+            webcamVideoElRef.current.srcObject = canvasStream;
+          }
+          setWebcamError('Camera hardware unavailable. Using simulated live camera stream.');
+          return;
+        }
+      } catch {}
+      setWebcamError('Camera or microphone permission denied / unavailable.');
+    }
+  };
+
+  const closeWebcamModal = () => {
+    if (webcamTimerRef.current) window.clearInterval(webcamTimerRef.current);
+    try {
+      webcamRecorderRef.current?.stop();
+    } catch {}
+    webcamStreamRef.current?.getTracks().forEach((t) => t.stop());
+    webcamStreamRef.current = null;
+    setIsRecordingWebcam(false);
+    setIsWebcamActive(false);
+  };
+
+  const handleToggleRecordWebcam = () => {
+    if (isRecordingWebcam) {
+      if (webcamTimerRef.current) window.clearInterval(webcamTimerRef.current);
+      try {
+        webcamRecorderRef.current?.stop();
+      } catch {}
+      setIsRecordingWebcam(false);
+      return;
+    }
+
+    const stream = webcamStreamRef.current;
+    if (!stream) return;
+
+    webcamChunksRef.current = [];
+    try {
+      const recorder = new MediaRecorder(stream, {
+        mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : 'video/webm',
+      });
+      webcamRecorderRef.current = recorder;
+      webcamStartRef.current = performance.now();
+      setWebcamSeconds(0);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) webcamChunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        const durationSec = Math.max(
+          1,
+          Number(((performance.now() - webcamStartRef.current) / 1000).toFixed(2))
+        );
+        const mime = recorder.mimeType || 'video/webm';
+        const blob = new Blob(webcamChunksRef.current, { type: mime });
+        webcamChunksRef.current = [];
+        if (blob.size > 0 && onAddRecordedReaction) {
+          onAddRecordedReaction(blob, durationSec);
+        }
+        closeWebcamModal();
+      };
+
+      recorder.start(100);
+      setIsRecordingWebcam(true);
+      webcamTimerRef.current = window.setInterval(() => {
+        setWebcamSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      setWebcamError('Could not start MediaRecorder for webcam.');
+    }
+  };
+
   const cutoutTargetClip =
     selectedClip || overlayClips[0] || baseClips[0] || null;
 
@@ -457,180 +598,283 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
 
         <div className="flex-1 overflow-y-auto p-2.5 space-y-3">
           {activeTab === 'videos' && (
-            <>
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  ref={viralInputRef}
-                  type="file"
-                  accept="video/*,image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files.length > 0) {
-                      onUploadVideoForTrack(e.target.files, 'base');
-                      e.target.value = '';
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => viralInputRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverTrack('base');
-                  }}
-                  onDragLeave={() => setDragOverTrack(null)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragOverTrack(null);
-                    if (e.dataTransfer.files?.length) {
-                      onUploadVideoForTrack(e.dataTransfer.files, 'base');
-                    }
-                  }}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-center transition-colors cursor-pointer ${
-                    dragOverTrack === 'base'
-                      ? 'bg-[#C8FF00]/15 border-[#C8FF00]'
-                      : 'bg-[#090909] border-[#262626] hover:border-[#C8FF00]'
-                  }`}
-                >
-                  <div className="w-7 h-7 rounded-md bg-[#262626] flex items-center justify-center text-[#C8FF00]">
-                    <Upload className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-white leading-tight">
-                      Viral (V1)
-                    </p>
-                    <p className="text-[10px] text-[#888888]">
-                      Video or Image
-                    </p>
-                  </div>
-                </button>
-
-                <input
-                  ref={reactionInputRef}
-                  type="file"
-                  accept="video/*,image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files.length > 0) {
-                      onUploadVideoForTrack(e.target.files, 'overlay');
-                      e.target.value = '';
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => reactionInputRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverTrack('overlay');
-                  }}
-                  onDragLeave={() => setDragOverTrack(null)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragOverTrack(null);
-                    if (e.dataTransfer.files?.length) {
-                      onUploadVideoForTrack(e.dataTransfer.files, 'overlay');
-                    }
-                  }}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-center transition-colors cursor-pointer ${
-                    dragOverTrack === 'overlay'
-                      ? 'bg-[#C8FF00]/15 border-[#C8FF00]'
-                      : 'bg-[#090909] border-[#262626] hover:border-[#C8FF00]'
-                  }`}
-                >
-                  <div className="w-7 h-7 rounded-md bg-[#262626] flex items-center justify-center text-[#C8FF00]">
-                    <Plus className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-white leading-tight">
-                      Reaction (V2)
-                    </p>
-                    <p className="text-[10px] text-[#888888]">
-                      Video or Image
-                    </p>
-                  </div>
-                </button>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-[#262626]">
+            isWebcamActive ? (
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-medium text-[#888888]">
-                    Clip Library
-                  </p>
-                  {assets.length > 0 && (
-                    <span className="text-[10px] font-mono-tabular text-[#888888]">
-                      {assets.length}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                    <h3 className="text-xs font-bold text-white">Live Reaction Studio</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeWebcamModal}
+                    className="text-[10px] text-[#888888] hover:text-white underline cursor-pointer"
+                  >
+                    ← Back to Library
+                  </button>
                 </div>
 
-                {assets.length === 0 ? (
-                  <p className="text-[11px] text-[#888888] py-2">
-                    Your uploaded videos will appear here in compact tiles.
+                <div className="relative rounded-lg overflow-hidden bg-black aspect-[9/16] max-h-[240px] flex items-center justify-center border border-[#262626]">
+                  <video
+                    ref={webcamVideoElRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover"
+                    style={{ transform: 'scaleX(-1)' }}
+                  />
+                  <div className="absolute top-2 left-2 bg-black/60 px-2 py-0.5 rounded font-mono-tabular text-[10px] text-[#C8FF00] flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                    <span>{String(Math.floor(webcamSeconds / 60)).padStart(2, '0')}:{String(webcamSeconds % 60).padStart(2, '0')}</span>
+                  </div>
+                </div>
+
+                {webcamError && (
+                  <p className="text-[10px] text-red-400 bg-red-500/10 p-2 rounded border border-red-500/30">
+                    {webcamError}
                   </p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {assets.map((asset) => (
-                      <div
-                        key={asset.id}
-                        className="bg-[#090909] border border-[#262626] rounded-md p-1.5 space-y-1.5"
-                      >
-                        <div className="relative h-12 rounded bg-[#090909] border border-[#262626] overflow-hidden flex items-center justify-center group">
-                          {asset.thumbnailUrl ? (
-                            <img
-                              src={asset.thumbnailUrl}
-                              alt={asset.name}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Film className="w-3.5 h-3.5 text-[#888888]" />
-                          )}
-                          {onDeleteAsset && (
+                )}
+
+                <div className="bg-[#090909] border border-[#262626] rounded-lg p-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-[#888888] flex items-center gap-1">
+                      <Volume2 className="w-3 h-3 text-[#C8FF00]" />
+                      Viral Audio Ducking
+                    </span>
+                    <span className="font-mono-tabular text-white font-semibold">
+                      {Math.round(baseVolume * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(baseVolume * 100)}
+                    onChange={(e) => onUpdateBaseVolume?.(Number(e.target.value) / 100)}
+                    className="w-full accent-[#C8FF00]"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {onTogglePlay && (
+                    <button
+                      type="button"
+                      onClick={onTogglePlay}
+                      className="px-2.5 py-1.5 rounded bg-[#191919] hover:bg-[#262626] border border-[#262626] text-[10px] font-medium text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <Play className="w-3 h-3 text-[#C8FF00]" />
+                      <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleToggleRecordWebcam}
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-[10px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      isRecordingWebcam
+                        ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse'
+                        : 'bg-[#C8FF00] hover:bg-[#b5e600] text-[#090909]'
+                    }`}
+                  >
+                    {isRecordingWebcam ? (
+                      <>
+                        <Square className="w-3 h-3 fill-current" />
+                        <span>Stop &amp; Add (V2)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-3 h-3" />
+                        <span>Start Recording</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    ref={viralInputRef}
+                    type="file"
+                    accept="video/*,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        onUploadVideoForTrack(e.target.files, 'base');
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => viralInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverTrack('base');
+                    }}
+                    onDragLeave={() => setDragOverTrack(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOverTrack(null);
+                      if (e.dataTransfer.files?.length) {
+                        onUploadVideoForTrack(e.dataTransfer.files, 'base');
+                      }
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-center transition-colors cursor-pointer ${
+                      dragOverTrack === 'base'
+                        ? 'bg-[#C8FF00]/15 border-[#C8FF00]'
+                        : 'bg-[#090909] border-[#262626] hover:border-[#C8FF00]'
+                    }`}
+                  >
+                    <div className="w-7 h-7 rounded-md bg-[#262626] flex items-center justify-center text-[#C8FF00]">
+                      <Upload className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-white leading-tight">
+                        Viral (V1)
+                      </p>
+                      <p className="text-[10px] text-[#888888]">
+                        Video or Image
+                      </p>
+                    </div>
+                  </button>
+
+                  <input
+                    ref={reactionInputRef}
+                    type="file"
+                    accept="video/*,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        onUploadVideoForTrack(e.target.files, 'overlay');
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => reactionInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverTrack('overlay');
+                    }}
+                    onDragLeave={() => setDragOverTrack(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOverTrack(null);
+                      if (e.dataTransfer.files?.length) {
+                        onUploadVideoForTrack(e.dataTransfer.files, 'overlay');
+                      }
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg border text-center transition-colors cursor-pointer ${
+                      dragOverTrack === 'overlay'
+                        ? 'bg-[#C8FF00]/15 border-[#C8FF00]'
+                        : 'bg-[#090909] border-[#262626] hover:border-[#C8FF00]'
+                    }`}
+                  >
+                    <div className="w-7 h-7 rounded-md bg-[#262626] flex items-center justify-center text-[#C8FF00]">
+                      <Plus className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-white leading-tight">
+                        Reaction (V2)
+                      </p>
+                      <p className="text-[10px] text-[#888888]">
+                        Video or Image
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={startWebcamModal}
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#191919] hover:bg-[#262626] border border-[#262626] hover:border-[#C8FF00] text-white transition-colors cursor-pointer mt-2"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#C8FF00]" />
+                  <span className="text-[11px] font-semibold">Record Webcam Reaction (Live)</span>
+                </button>
+
+                <div className="space-y-2 pt-2 border-t border-[#262626]">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-medium text-[#888888]">
+                      Clip Library
+                    </p>
+                    {assets.length > 0 && (
+                      <span className="text-[10px] font-mono-tabular text-[#888888]">
+                        {assets.length}
+                      </span>
+                    )}
+                  </div>
+
+                  {assets.length === 0 ? (
+                    <p className="text-[11px] text-[#888888] py-2">
+                      Your uploaded videos will appear here in compact tiles.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {assets.map((asset) => (
+                        <div
+                          key={asset.id}
+                          className="bg-[#090909] border border-[#262626] rounded-md p-1.5 space-y-1.5"
+                        >
+                          <div className="relative h-12 rounded bg-[#090909] border border-[#262626] overflow-hidden flex items-center justify-center group">
+                            {asset.thumbnailUrl ? (
+                              <img
+                                src={asset.thumbnailUrl}
+                                alt={asset.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Film className="w-3.5 h-3.5 text-[#888888]" />
+                            )}
+                            {onDeleteAsset && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteAsset(asset.id);
+                                }}
+                                title="Delete from library"
+                                aria-label={`Delete ${asset.name}`}
+                                className="absolute top-1 right-1 p-1 rounded bg-black/75 hover:bg-red-500 text-white/80 hover:text-white transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                            <span className="absolute bottom-0.5 right-1 px-1 rounded bg-black/75 text-[9px] font-mono-tabular text-white">
+                              {asset.duration.toFixed(1)}s
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-medium text-white truncate px-0.5">
+                            {asset.name}
+                          </p>
+                          <div className="grid grid-cols-2 gap-1">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteAsset(asset.id);
-                              }}
-                              title="Delete from library"
-                              aria-label={`Delete ${asset.name}`}
-                              className="absolute top-1 right-1 p-1 rounded bg-black/75 hover:bg-red-500 text-white/80 hover:text-white transition-colors cursor-pointer"
+                              onClick={() => onAddClipToTrack(asset, 'base')}
+                              className="py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[10px] font-semibold text-white transition-colors cursor-pointer"
+                              title="Add to Viral track (V1)"
                             >
-                              <Trash2 className="w-2.5 h-2.5" />
+                              + V1
                             </button>
-                          )}
-                          <span className="absolute bottom-0.5 right-1 px-1 rounded bg-black/75 text-[9px] font-mono-tabular text-white">
-                            {asset.duration.toFixed(1)}s
-                          </span>
+                            <button
+                              type="button"
+                              onClick={() => onAddClipToTrack(asset, 'overlay')}
+                              className="py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[10px] font-semibold text-white transition-colors cursor-pointer"
+                              title="Add to Reaction track (V2)"
+                            >
+                              + V2
+                            </button>
+                          </div>
                         </div>
-                        <p className="text-[10px] font-medium text-white truncate px-0.5">
-                          {asset.name}
-                        </p>
-                        <div className="grid grid-cols-2 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onAddClipToTrack(asset, 'base')}
-                            className="py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[10px] font-semibold text-white transition-colors cursor-pointer"
-                            title="Add to Viral track (V1)"
-                          >
-                            + V1
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onAddClipToTrack(asset, 'overlay')}
-                            className="py-1 rounded bg-[#262626] hover:bg-[#C8FF00] hover:text-[#090909] text-[10px] font-semibold text-white transition-colors cursor-pointer"
-                            title="Add to Reaction track (V2)"
-                          >
-                            + V2
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </>
+            )
           )}
 
           {activeTab === 'format' && (
@@ -1040,41 +1284,55 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                               }
                               const replaceMode =
                                 cutoutTargetClip.bgReplaceMode ?? 'transparent';
-                              onUpdateClip(cutoutTargetClip.id, {
-                                bgRemovalMode: mode.id,
-                                bgReplaceMode: replaceMode,
-                                bgThreshold: cutoutTargetClip.bgThreshold ?? 0.5,
-                                bgEdgeSoftness:
-                                  cutoutTargetClip.bgEdgeSoftness ?? 0.35,
-                                chromaColor:
-                                  cutoutTargetClip.chromaColor ?? '#00FF00',
-                                chromaTolerance:
-                                  cutoutTargetClip.chromaTolerance ?? 0.28,
-                                ...(mode.id !== 'none' &&
-                                replaceMode === 'transparent'
-                                  ? { borderWidth: 0, borderRadius: 0 }
-                                  : {}),
-                              });
-                            }}
-                            className={`py-1.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#C8FF00] text-[#090909] font-bold'
-                                : 'bg-[#090909] border border-[#262626] text-[#888888] hover:text-white'
-                            }`}
-                          >
-                            {mode.label}
-                          </button>
-                        );
-                      })}
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgRemovalMode: mode.id,
+                                  bgReplaceMode: replaceMode,
+                                  bgThreshold: cutoutTargetClip.bgThreshold ?? 0.5,
+                                  bgEdgeSoftness:
+                                    cutoutTargetClip.bgEdgeSoftness ?? 0.25,
+                                  bgEdgeRefine:
+                                    cutoutTargetClip.bgEdgeRefine ?? 0.55,
+                                  chromaColor:
+                                    cutoutTargetClip.chromaColor ?? '#00FF00',
+                                  chromaTolerance:
+                                    cutoutTargetClip.chromaTolerance ?? 0.28,
+                                  ...(mode.id !== 'none' &&
+                                  replaceMode === 'transparent'
+                                    ? { borderWidth: 0, borderRadius: 0 }
+                                    : {}),
+                                });
+                              }}
+                              className={`py-1.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#C8FF00] text-[#090909] font-bold'
+                                  : 'bg-[#090909] border border-[#262626] text-[#888888] hover:text-white'
+                              }`}
+                            >
+                              {mode.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
 
-                  {cutoutTargetClip.bgRemovalMode === 'ai' &&
-                    aiStatus === 'loading' && (
-                      <p className="text-[10px] text-[#C8FF00]">
-                        Loading AI cutout model...
-                      </p>
-                    )}
+                    {cutoutTargetClip.bgRemovalMode === 'ai' &&
+                      aiStatus === 'loading' && (
+                        <p className="text-[10px] text-[#C8FF00]">
+                          Loading HD AI cutout model...
+                        </p>
+                      )}
+
+                    {cutoutTargetClip.bgRemovalMode === 'ai' &&
+                      aiStatus === 'ready' && (
+                        <div className="flex items-center justify-between text-[9px] text-[#888888]">
+                          <span>Pro Edge Matting Active</span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#191919] border border-[#262626] text-[#C8FF00] font-mono-tabular">
+                            {getAiModelTier() === 'multiclass'
+                              ? 'HD Hair & Body'
+                              : 'Precision'}
+                          </span>
+                        </div>
+                      )}
 
                   {cutoutTargetClip.bgRemovalMode === 'ai' &&
                     aiStatus === 'error' && (
@@ -1428,41 +1686,70 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div>
-                          <div className="flex justify-between text-[10px] mb-1">
-                            <span className="text-[#888888]">
-                              Cutout Tightness
-                            </span>
-                            <span className="font-mono-tabular text-white">
-                              {Math.round(
+                        <div className="space-y-2.5">
+                          <div>
+                            <div className="flex justify-between text-[10px] mb-1">
+                              <span className="text-[#888888]">
+                                Cutout Tightness
+                              </span>
+                              <span className="font-mono-tabular text-white">
+                                {Math.round(
+                                  (cutoutTargetClip.bgThreshold ?? 0.5) * 100
+                                )}
+                                %
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={15}
+                              max={85}
+                              value={Math.round(
                                 (cutoutTargetClip.bgThreshold ?? 0.5) * 100
                               )}
-                              %
-                            </span>
+                              onChange={(e) =>
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgThreshold: Number(e.target.value) / 100,
+                                })
+                              }
+                              className="w-full accent-[#C8FF00]"
+                            />
                           </div>
-                          <input
-                            type="range"
-                            min={15}
-                            max={85}
-                            value={Math.round(
-                              (cutoutTargetClip.bgThreshold ?? 0.5) * 100
-                            )}
-                            onChange={(e) =>
-                              onUpdateClip(cutoutTargetClip.id, {
-                                bgThreshold: Number(e.target.value) / 100,
-                              })
-                            }
-                            className="w-full"
-                          />
+
+                          <div className="flex items-center justify-between pt-0.5">
+                            <span className="text-[10px] text-[#888888]">
+                              Invert Subject
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgInvertMask: !(
+                                    cutoutTargetClip.bgInvertMask ?? false
+                                  ),
+                                })
+                              }
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
+                                cutoutTargetClip.bgInvertMask
+                                  ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909] font-bold'
+                                  : 'bg-[#090909] border-[#262626] text-[#888888] hover:text-white'
+                              }`}
+                            >
+                              {cutoutTargetClip.bgInvertMask ? 'On' : 'Off'}
+                            </button>
+                          </div>
                         </div>
                       )}
 
                       <div>
                         <div className="flex justify-between text-[10px] mb-1">
-                          <span className="text-[#888888]">Edge Softness</span>
+                          <span className="text-[#888888]">
+                            {cutoutTargetClip.bgRemovalMode === 'chroma'
+                              ? 'Spill & Edge Clean'
+                              : 'Edge Clean (Anti-Halo)'}
+                          </span>
                           <span className="font-mono-tabular text-white">
                             {Math.round(
-                              (cutoutTargetClip.bgEdgeSoftness ?? 0.35) * 100
+                              (cutoutTargetClip.bgEdgeRefine ?? 0.55) * 100
                             )}
                             %
                           </span>
@@ -1472,15 +1759,137 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
                           min={0}
                           max={100}
                           value={Math.round(
-                            (cutoutTargetClip.bgEdgeSoftness ?? 0.35) * 100
+                            (cutoutTargetClip.bgEdgeRefine ?? 0.55) * 100
+                          )}
+                          onChange={(e) =>
+                            onUpdateClip(cutoutTargetClip.id, {
+                              bgEdgeRefine: Number(e.target.value) / 100,
+                            })
+                          }
+                          className="w-full accent-[#C8FF00]"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[10px] mb-1">
+                          <span className="text-[#888888]">Edge Softness</span>
+                          <span className="font-mono-tabular text-white">
+                            {Math.round(
+                              (cutoutTargetClip.bgEdgeSoftness ?? 0.25) * 100
+                            )}
+                            %
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={Math.round(
+                            (cutoutTargetClip.bgEdgeSoftness ?? 0.25) * 100
                           )}
                           onChange={(e) =>
                             onUpdateClip(cutoutTargetClip.id, {
                               bgEdgeSoftness: Number(e.target.value) / 100,
                             })
                           }
-                          className="w-full"
+                          className="w-full accent-[#C8FF00]"
                         />
+                      </div>
+
+                      {/* Subject Outline / Sticker Rim */}
+                      <div className="space-y-1.5 pt-1 border-t border-[#262626]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-[#888888]">
+                            Subject Outline
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgOutlineWidth: 0,
+                                })
+                              }
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-medium border cursor-pointer ${
+                                (cutoutTargetClip.bgOutlineWidth ?? 0) === 0
+                                  ? 'bg-[#C8FF00] border-[#C8FF00] text-[#090909] font-bold'
+                                  : 'bg-[#090909] border-[#262626] text-[#888888] hover:text-white'
+                              }`}
+                            >
+                              Off
+                            </button>
+                            {CUTOUT_OUTLINE_SWATCHES.map((hex) => {
+                              const isActive =
+                                (cutoutTargetClip.bgOutlineWidth ?? 0) > 0 &&
+                                (
+                                  cutoutTargetClip.bgOutlineColor ?? '#FFFFFF'
+                                ).toLowerCase() === hex.toLowerCase();
+                              return (
+                                <button
+                                  key={hex}
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateClip(cutoutTargetClip.id, {
+                                      bgOutlineColor: hex,
+                                      bgOutlineWidth:
+                                        (cutoutTargetClip.bgOutlineWidth ??
+                                          0) > 0
+                                          ? cutoutTargetClip.bgOutlineWidth
+                                          : 6,
+                                    })
+                                  }
+                                  className={`w-4 h-4 rounded-full border cursor-pointer ${
+                                    isActive
+                                      ? 'border-white scale-110'
+                                      : 'border-[#3F3F46]'
+                                  }`}
+                                  style={{ backgroundColor: hex }}
+                                />
+                              );
+                            })}
+                            <input
+                              type="color"
+                              value={
+                                cutoutTargetClip.bgOutlineColor ?? '#FFFFFF'
+                              }
+                              onChange={(e) =>
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgOutlineColor: e.target.value,
+                                  bgOutlineWidth:
+                                    (cutoutTargetClip.bgOutlineWidth ?? 0) > 0
+                                      ? cutoutTargetClip.bgOutlineWidth
+                                      : 6,
+                                })
+                              }
+                              className="w-5 h-5 rounded border border-[#262626] bg-transparent cursor-pointer"
+                            />
+                          </div>
+                        </div>
+
+                        {(cutoutTargetClip.bgOutlineWidth ?? 0) > 0 && (
+                          <div>
+                            <div className="flex justify-between text-[10px] mb-1">
+                              <span className="text-[#888888]">
+                                Outline Size
+                              </span>
+                              <span className="font-mono-tabular text-white">
+                                {cutoutTargetClip.bgOutlineWidth ?? 6}px
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={2}
+                              max={22}
+                              value={cutoutTargetClip.bgOutlineWidth ?? 6}
+                              onChange={(e) =>
+                                onUpdateClip(cutoutTargetClip.id, {
+                                  bgOutlineWidth: Number(e.target.value),
+                                })
+                              }
+                              className="w-full accent-[#C8FF00]"
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1907,6 +2316,8 @@ export const LeftAssetDrawer: React.FC<LeftAssetDrawerProps> = ({
         </div>
       </div>
       )}
+
+
     </aside>
   );
 };

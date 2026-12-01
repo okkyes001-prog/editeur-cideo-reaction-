@@ -986,6 +986,37 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     setIsMobileInspectorOpen(true);
   };
 
+  const handleAddRecordedReaction = useCallback(
+    (blob: Blob, durationSec: number) => {
+      const srcUrl = URL.createObjectURL(blob);
+      const asset: MediaAsset = {
+        id: `asset-rec-${Date.now()}`,
+        name: `Reaction Webcam #${Math.floor(Math.random() * 900 + 100)}`,
+        kind: 'uploaded',
+        mediaType: 'video',
+        srcUrl,
+        thumbnailUrl: srcUrl,
+        duration: Math.max(1, durationSec),
+        width: 720,
+        height: 1280,
+      };
+      onAddAssets([asset]);
+      handleAddClipToTrack(asset, 'overlay', true);
+      setIsMobileInspectorOpen(true);
+    },
+    [onAddAssets, handleAddClipToTrack]
+  );
+
+  const handleUpdateBaseVolume = useCallback(
+    (volume: number) => {
+      commitProjectChange({
+        ...project,
+        baseClips: project.baseClips.map((c) => ({ ...c, volume })),
+      });
+    },
+    [project, commitProjectChange]
+  );
+
   const handleApplyTransitionToSelected = (transition: TransitionType) => {
     if (selection?.kind !== 'clip') return;
     commitProjectChange({
@@ -1292,6 +1323,11 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           onAddSoundEffect={handleAddSoundEffect}
           onAddMusicClip={handleAddMusicClip}
           onApplyTransitionToSelected={handleApplyTransitionToSelected}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onAddRecordedReaction={handleAddRecordedReaction}
+          baseVolume={project.baseClips[0]?.volume ?? 1}
+          onUpdateBaseVolume={handleUpdateBaseVolume}
         />
 
         <div className="flex-1 min-w-0 min-h-0 flex flex-col relative">

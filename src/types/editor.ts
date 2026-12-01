@@ -179,7 +179,10 @@ export interface VideoClip {
   bgRemovalMode?: BackgroundRemovalMode;
   bgThreshold?: number;
   bgEdgeSoftness?: number;
+  bgEdgeRefine?: number;
   bgInvertMask?: boolean;
+  bgOutlineWidth?: number;
+  bgOutlineColor?: string;
   chromaColor?: string;
   chromaTolerance?: number;
   bgReplaceMode?: ClipBackgroundMode;

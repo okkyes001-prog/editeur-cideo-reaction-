@@ -19,6 +19,7 @@ import {
   buildChromaKeyMask,
   generateAiMaskForExport,
   requestAiMaskUpdate,
+  suppressChromaSpill,
 } from './backgroundRemoval';
 import {
   ALL_FORMATS,
@@ -40,6 +41,7 @@ const mediaCache: MediaCache = {
 
 let featherCanvas: HTMLCanvasElement | null = null;
 let cutoutFgCanvas: HTMLCanvasElement | null = null;
+let cutoutOutlineCanvas: HTMLCanvasElement | null = null;
 let blurScratchCanvas: HTMLCanvasElement | null = null;
 let seamBlurCanvas: HTMLCanvasElement | null = null;
 let seamGradCanvas: HTMLCanvasElement | null = null;
@@ -66,6 +68,173 @@ function getFeatherCanvas(w: number, h: number): HTMLCanvasElement {
 function getCutoutFgCanvas(w: number, h: number): HTMLCanvasElement {
   cutoutFgCanvas = getOffscreenCanvas(cutoutFgCanvas, w, h);
   return cutoutFgCanvas;
+}
+
+function getCutoutOutlineCanvas(w: number, h: number): HTMLCanvasElement {
+  cutoutOutlineCanvas = getOffscreenCanvas(cutoutOutlineCanvas, w, h);
+  return cutoutOutlineCanvas;
+}
+
+function renderCutoutSource(
+  targetCtx: CanvasRenderingContext2D,
+  source: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,
+  clip: VideoClip,
+  sourceTimeForMask: number,
+  frameKey: string,
+  ox: number,
+  oy: number,
+  w: number,
+  h: number,
+  mx: number,
+  my: number,
+  mw: number,
+  mh: number,
+  canvasW: number
+) {
+  const removalMode = clip.bgRemovalMode ?? 'none';
+  if (removalMode === 'none') {
+    drawCoverSource(targetCtx, source, mx, my, mw, mh, clip.fit);
+    return;
+  }
+
+  const replaceMode = clip.bgReplaceMode ?? 'transparent';
+  if (replaceMode === 'blur') {
+    drawBlurredCoverSource(targetCtx, source, mx, my, mw, mh, 0.88);
+  } else if (replaceMode === 'solid') {
+    targetCtx.fillStyle = clip.bgColor || '#18181B';
+    targetCtx.fillRect(ox, oy, w, h);
+  } else if (replaceMode === 'gradient') {
+    const bgGrad = targetCtx.createLinearGradient(ox, oy, ox + w, oy + h);
+    bgGrad.addColorStop(0, clip.bgColor || '#0F172A');
+    bgGrad.addColorStop(1, clip.bgSecondaryColor || '#4C1D95');
+    targetCtx.fillStyle = bgGrad;
+    targetCtx.fillRect(ox, oy, w, h);
+  } else if (replaceMode === 'image') {
+    const bgImg = clip.bgImageUrl ? preloadImage(clip.bgImageUrl) : null;
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      drawCoverSource(targetCtx, bgImg, ox, oy, w, h, 'cover');
+    } else {
+      targetCtx.fillStyle = '#111827';
+      targetCtx.fillRect(ox, oy, w, h);
+    }
+  }
+
+  const edgeRefine = clip.bgEdgeRefine ?? 0.55;
+  const softness = clip.bgEdgeSoftness ?? 0.25;
+
+  const maskCanvas =
+    removalMode === 'ai'
+      ? requestAiMaskUpdate({
+          clipId: clip.id,
+          video: source,
+          videoTime: sourceTimeForMask,
+          threshold: clip.bgThreshold ?? 0.5,
+          softness,
+          edgeRefine,
+          invertMask: clip.bgInvertMask ?? false,
+        })
+      : buildChromaKeyMask(
+          source,
+          clip.chromaColor ?? '#00FF00',
+          clip.chromaTolerance ?? 0.28,
+          softness,
+          clip.id,
+          frameKey,
+          edgeRefine
+        );
+
+  if (!maskCanvas) {
+    drawCoverSource(targetCtx, source, mx, my, mw, mh, clip.fit);
+    return;
+  }
+
+  const fgCanvas = getCutoutFgCanvas(mw, mh);
+  const fgCtx = fgCanvas.getContext('2d', {
+    willReadFrequently: removalMode === 'chroma',
+  });
+  if (!fgCtx) return;
+
+  fgCtx.save();
+  fgCtx.globalCompositeOperation = 'source-over';
+  fgCtx.filter = 'none';
+  fgCtx.imageSmoothingEnabled = true;
+  fgCtx.imageSmoothingQuality = 'high';
+  fgCtx.clearRect(0, 0, fgCanvas.width, fgCanvas.height);
+  drawCoverSource(
+    fgCtx,
+    source,
+    0,
+    0,
+    fgCanvas.width,
+    fgCanvas.height,
+    clip.fit
+  );
+
+  fgCtx.globalCompositeOperation = 'destination-in';
+  drawCoverSource(
+    fgCtx,
+    maskCanvas,
+    0,
+    0,
+    fgCanvas.width,
+    fgCanvas.height,
+    clip.fit
+  );
+  fgCtx.restore();
+
+  if (removalMode === 'chroma' && edgeRefine > 0.05) {
+    suppressChromaSpill(
+      fgCtx,
+      fgCanvas.width,
+      fgCanvas.height,
+      clip.chromaColor ?? '#00FF00',
+      edgeRefine
+    );
+  }
+
+  // Optional pro sticker / subject outline behind foreground subject
+  const outlineWidth = clip.bgOutlineWidth ?? 0;
+  if (outlineWidth > 0) {
+    const strokePx = Math.max(1.2, (outlineWidth / 1080) * canvasW);
+    const oCanvas = getCutoutOutlineCanvas(mw, mh);
+    const oCtx = oCanvas.getContext('2d');
+    if (oCtx) {
+      oCtx.save();
+      oCtx.globalCompositeOperation = 'source-over';
+      oCtx.imageSmoothingEnabled = true;
+      oCtx.imageSmoothingQuality = 'high';
+      oCtx.clearRect(0, 0, oCanvas.width, oCanvas.height);
+      drawCoverSource(
+        oCtx,
+        maskCanvas,
+        0,
+        0,
+        oCanvas.width,
+        oCanvas.height,
+        clip.fit
+      );
+      oCtx.globalCompositeOperation = 'source-in';
+      oCtx.fillStyle = clip.bgOutlineColor || '#FFFFFF';
+      oCtx.fillRect(0, 0, oCanvas.width, oCanvas.height);
+      oCtx.restore();
+
+      const steps = strokePx > 5 ? 12 : 8;
+      targetCtx.save();
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        targetCtx.drawImage(
+          oCanvas,
+          mx + Math.cos(angle) * strokePx,
+          my + Math.sin(angle) * strokePx,
+          mw,
+          mh
+        );
+      }
+      targetCtx.restore();
+    }
+  }
+
+  targetCtx.drawImage(fgCanvas, mx, my, mw, mh);
 }
 
 function drawBlurredCoverSource(
@@ -695,101 +864,22 @@ function renderVideoClipLayer(
     } else if (asset.kind === 'uploaded' && asset.mediaType === 'image') {
       const img = preloadImage(asset.srcUrl);
       if (img && img.complete && img.naturalWidth > 0) {
-        const removalMode = clip.bgRemovalMode ?? 'none';
-        if (removalMode !== 'none') {
-          const replaceMode = clip.bgReplaceMode ?? 'transparent';
-
-          if (replaceMode === 'blur') {
-            drawBlurredCoverSource(targetCtx, img, mx, my, mw, mh, 0.88);
-          } else if (replaceMode === 'solid') {
-            targetCtx.fillStyle = clip.bgColor || '#18181B';
-            targetCtx.fillRect(ox, oy, w, h);
-          } else if (replaceMode === 'gradient') {
-            const bgGrad = targetCtx.createLinearGradient(
-              ox,
-              oy,
-              ox + w,
-              oy + h
-            );
-            bgGrad.addColorStop(0, clip.bgColor || '#0F172A');
-            bgGrad.addColorStop(1, clip.bgSecondaryColor || '#4C1D95');
-            targetCtx.fillStyle = bgGrad;
-            targetCtx.fillRect(ox, oy, w, h);
-          } else if (replaceMode === 'image') {
-            const bgImg = clip.bgImageUrl
-              ? preloadImage(clip.bgImageUrl)
-              : null;
-            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-              drawCoverSource(targetCtx, bgImg, ox, oy, w, h, 'cover');
-            } else {
-              targetCtx.fillStyle = '#111827';
-              targetCtx.fillRect(ox, oy, w, h);
-            }
-          }
-
-          const maskCanvas =
-            removalMode === 'ai'
-              ? requestAiMaskUpdate({
-                  clipId: clip.id,
-                  video: img,
-                  videoTime: 0,
-                  threshold: clip.bgThreshold ?? 0.5,
-                  softness: clip.bgEdgeSoftness ?? 0.35,
-                  invertMask: clip.bgInvertMask ?? false,
-                })
-              : buildChromaKeyMask(
-                  img,
-                  clip.chromaColor ?? '#00FF00',
-                  clip.chromaTolerance ?? 0.28,
-                  clip.bgEdgeSoftness ?? 0.3,
-                  clip.id,
-                  'img'
-                );
-
-          if (maskCanvas) {
-            const fgCanvas = getCutoutFgCanvas(mw, mh);
-            const fgCtx = fgCanvas.getContext('2d');
-            if (fgCtx) {
-              fgCtx.save();
-              fgCtx.globalCompositeOperation = 'source-over';
-              fgCtx.filter = 'none';
-              fgCtx.clearRect(0, 0, fgCanvas.width, fgCanvas.height);
-              drawCoverSource(
-                fgCtx,
-                img,
-                0,
-                0,
-                fgCanvas.width,
-                fgCanvas.height,
-                clip.fit
-              );
-              fgCtx.globalCompositeOperation = 'destination-in';
-              const softPx = Math.max(
-                0,
-                (clip.bgEdgeSoftness ?? 0.35) * 2.4
-              );
-              if (softPx > 0.2) {
-                fgCtx.filter = `blur(${softPx.toFixed(1)}px)`;
-              }
-              drawCoverSource(
-                fgCtx,
-                maskCanvas,
-                0,
-                0,
-                fgCanvas.width,
-                fgCanvas.height,
-                clip.fit
-              );
-              fgCtx.restore();
-
-              targetCtx.drawImage(fgCanvas, mx, my, mw, mh);
-            }
-          } else {
-            drawCoverSource(targetCtx, img, mx, my, mw, mh, clip.fit);
-          }
-        } else {
-          drawCoverSource(targetCtx, img, mx, my, mw, mh, clip.fit);
-        }
+        renderCutoutSource(
+          targetCtx,
+          img,
+          clip,
+          0,
+          'img',
+          ox,
+          oy,
+          w,
+          h,
+          mx,
+          my,
+          mw,
+          mh,
+          canvasW
+        );
       }
     } else if (asset.kind === 'uploaded') {
       const exportSrc = isExporting ? exportSources?.get(clip.id) : undefined;
@@ -864,101 +954,22 @@ function renderVideoClipLayer(
       }
 
       if (renderSource) {
-        const removalMode = clip.bgRemovalMode ?? 'none';
-        if (removalMode !== 'none') {
-          const replaceMode = clip.bgReplaceMode ?? 'transparent';
-
-          if (replaceMode === 'blur') {
-            drawBlurredCoverSource(targetCtx, renderSource, mx, my, mw, mh, 0.88);
-          } else if (replaceMode === 'solid') {
-            targetCtx.fillStyle = clip.bgColor || '#18181B';
-            targetCtx.fillRect(ox, oy, w, h);
-          } else if (replaceMode === 'gradient') {
-            const bgGrad = targetCtx.createLinearGradient(
-              ox,
-              oy,
-              ox + w,
-              oy + h
-            );
-            bgGrad.addColorStop(0, clip.bgColor || '#0F172A');
-            bgGrad.addColorStop(1, clip.bgSecondaryColor || '#4C1D95');
-            targetCtx.fillStyle = bgGrad;
-            targetCtx.fillRect(ox, oy, w, h);
-          } else if (replaceMode === 'image') {
-            const bgImg = clip.bgImageUrl
-              ? preloadImage(clip.bgImageUrl)
-              : null;
-            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-              drawCoverSource(targetCtx, bgImg, ox, oy, w, h, 'cover');
-            } else {
-              targetCtx.fillStyle = '#111827';
-              targetCtx.fillRect(ox, oy, w, h);
-            }
-          }
-
-          const maskCanvas =
-            removalMode === 'ai'
-              ? requestAiMaskUpdate({
-                  clipId: clip.id,
-                  video: renderSource,
-                  videoTime: sourceTimeForMask,
-                  threshold: clip.bgThreshold ?? 0.5,
-                  softness: clip.bgEdgeSoftness ?? 0.35,
-                  invertMask: clip.bgInvertMask ?? false,
-                })
-              : buildChromaKeyMask(
-                  renderSource,
-                  clip.chromaColor ?? '#00FF00',
-                  clip.chromaTolerance ?? 0.28,
-                  clip.bgEdgeSoftness ?? 0.3,
-                  clip.id,
-                  sourceTimeForMask.toFixed(2)
-                );
-
-          if (maskCanvas) {
-            const fgCanvas = getCutoutFgCanvas(mw, mh);
-            const fgCtx = fgCanvas.getContext('2d');
-            if (fgCtx) {
-              fgCtx.save();
-              fgCtx.globalCompositeOperation = 'source-over';
-              fgCtx.filter = 'none';
-              fgCtx.clearRect(0, 0, fgCanvas.width, fgCanvas.height);
-              drawCoverSource(
-                fgCtx,
-                renderSource,
-                0,
-                0,
-                fgCanvas.width,
-                fgCanvas.height,
-                clip.fit
-              );
-              fgCtx.globalCompositeOperation = 'destination-in';
-              const softPx = Math.max(
-                0,
-                (clip.bgEdgeSoftness ?? 0.35) * 2.4
-              );
-              if (softPx > 0.2) {
-                fgCtx.filter = `blur(${softPx.toFixed(1)}px)`;
-              }
-              drawCoverSource(
-                fgCtx,
-                maskCanvas,
-                0,
-                0,
-                fgCanvas.width,
-                fgCanvas.height,
-                clip.fit
-              );
-              fgCtx.restore();
-
-              targetCtx.drawImage(fgCanvas, mx, my, mw, mh);
-            }
-          } else {
-            drawCoverSource(targetCtx, renderSource, mx, my, mw, mh, clip.fit);
-          }
-        } else {
-          drawCoverSource(targetCtx, renderSource, mx, my, mw, mh, clip.fit);
-        }
+        renderCutoutSource(
+          targetCtx,
+          renderSource,
+          clip,
+          sourceTimeForMask,
+          sourceTimeForMask.toFixed(2),
+          ox,
+          oy,
+          w,
+          h,
+          mx,
+          my,
+          mw,
+          mh,
+          canvasW
+        );
       } else {
         targetCtx.fillStyle = '#12151C';
         targetCtx.fillRect(ox, oy, w, h);
@@ -1887,7 +1898,8 @@ export function createExportMediaSession(
             video: img,
             videoTime: 0,
             threshold: clip.bgThreshold ?? 0.5,
-            softness: clip.bgEdgeSoftness ?? 0.35,
+            softness: clip.bgEdgeSoftness ?? 0.25,
+            edgeRefine: clip.bgEdgeRefine ?? 0.55,
             invertMask: clip.bgInvertMask ?? false,
           });
           preparedStaticImageIds.add(clip.id);
@@ -2028,7 +2040,8 @@ export function createExportMediaSession(
               video: img,
               videoTime: 0,
               threshold: clip.bgThreshold ?? 0.5,
-              softness: clip.bgEdgeSoftness ?? 0.35,
+              softness: clip.bgEdgeSoftness ?? 0.25,
+              edgeRefine: clip.bgEdgeRefine ?? 0.55,
               invertMask: clip.bgInvertMask ?? false,
             });
             preparedStaticImageIds.add(clip.id);
@@ -2093,7 +2106,8 @@ export function createExportMediaSession(
               video: entry.frameCanvas,
               videoTime: targetT,
               threshold: clip.bgThreshold ?? 0.5,
-              softness: clip.bgEdgeSoftness ?? 0.35,
+              softness: clip.bgEdgeSoftness ?? 0.25,
+              edgeRefine: clip.bgEdgeRefine ?? 0.55,
               invertMask: clip.bgInvertMask ?? false,
             });
             entry.lastAiMaskTime = targetT;
@@ -2158,7 +2172,8 @@ export function createExportMediaSession(
           video: maskSrc,
           videoTime: targetT,
           threshold: clip.bgThreshold ?? 0.5,
-          softness: clip.bgEdgeSoftness ?? 0.35,
+          softness: clip.bgEdgeSoftness ?? 0.25,
+          edgeRefine: clip.bgEdgeRefine ?? 0.55,
           invertMask: clip.bgInvertMask ?? false,
         });
         entry.lastAiMaskTime = targetT;
